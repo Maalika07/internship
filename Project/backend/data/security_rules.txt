@@ -1,0 +1,47 @@
+================================================================================
+FILE: security_rules.txt
+DOCUMENT_TYPE: Global & Hub-Specific Security Screening Protocols
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_SECURITY_PROTOCOLS]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_SEC_LAG_001]
+[SCOPE: Liquids, Aerosols, and Gels (LAGs)]
+- Container Limit: All liquids, aerosols, gels, pastes, and lotions must be in containers with a maximum capacity of 100 ml or 100 grams.
+- Packaging: All containers must fit comfortably into a single, transparent, re-resealable plastic bag with a maximum capacity not exceeding 1 liter (dimensions approx. 20 cm x 20 cm).
+- Presentation: The plastic bag must be removed from cabin baggage and placed separately in a security tray for X-ray inspection.
+- Exemptions: 
+  * Prescription medications (accompanied by a valid medical prescription matching the passenger’s name).
+  * Baby food, baby milk, or formula required for the duration of the flight (subject to mandatory verification screening by security officers).
+  * Special dietary liquids required for chronic medical conditions.
+
+[RULE_ID: GLOBAL_SEC_ELECTRONICS_002]
+[SCOPE: Large Electronic Devices]
+- Standard Protocol: Passengers must remove all large electronic devices from their cabin baggage and place them separately in a tray without stacking.
+- Applicable Devices: Laptops, tablets (iPads, Android tablets), e-readers (Kindles), handheld gaming consoles (Nintendo Switch), DSLR cameras, and power banks.
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - SECURITY ARCHITECTURE (DEL, BOM, BLR)]
+--------------------------------------------------------------------------------
+[HUB: INDIA_ALL]
+[AGENCY: CISF (Central Industrial Security Force)]
+- Entry Point Security: To enter the airport terminal building, passengers must present a valid physical or digital Boarding Pass/E-Ticket along with a valid Government-issued Photo ID (Aadhaar Card, Passport, PAN Card, or Driving License). Foreign nationals must present their original Passport.
+- DigiYatra Integration: Passengers registered on the DigiYatra mobile application can utilize biometric facial recognition e-gates at designated entry points and security check lanes, skipping physical ID/boarding pass validation.
+- Electronic Screening: CISF requires all electronic items, including charging cables, adapters, and extension cords, to be removed from bags and laid out flat in the screening trays.
+- Powder Restriction (US/UK Flights): For direct flights from Indian hubs to the United States or United Kingdom, powder-like substances (e.g., spices, cosmetics, talcum powder) exceeding 350 ml are subject to secondary screening at the boarding gate and may be prohibited in the cabin.
+
+--------------------------------------------------------------------------------
+[SECTION: INTERNATIONAL HUBS - ADVANCED SECURITY SYSTEMS]
+--------------------------------------------------------------------------------
+[HUB: SIN - Singapore Changi Airport]
+- Decentralized Security (Terminals 1, 2, 3): Security screening for LAGs and electronics takes place at the individual BOARDING GATE, not at a centralized checkpoint. Passengers must pass through passport control first and undergo security checks immediately before stepping onto the aircraft. Liquids purchased before passport control that exceed 100 ml will be confiscated unless sealed in a STEB (Security Tamper-Evident Bag) by Changi airport duty-free shops.
+- Centralized Security (Terminal 4): Employs a centralized security screening layout using advanced Computed Tomography (CT) security scanners. Under CT technology, passengers DO NOT need to remove laptops or 100 ml liquid bags from their cabin luggage.
+
+[HUB: LHR - London Heathrow Airport]
+- Next-Generation Security Checkpoints (NGSC): Heathrow has deployed advanced 3D CT scanners across multiple terminals. 
+  * Where CT scanners are active: Laptops and liquids can remain inside cabin bags, and the liquid limit is expanded up to 2 liters.
+  * Where traditional X-ray scanners remain active: Traditional 100 ml limits and removal of electronics are strictly enforced. Passengers must look for local signage at the specific terminal checkpoint queue.
+
+[HUB: DXB - Dubai International Airport]
+- Smart Security Lanes: Features automated tray return systems. Passengers are strictly monitored for compliance with the 100 ml LAG rule. Shoes, belts, jackets, and watches must be removed and placed directly in the tray along with all metallic objects.

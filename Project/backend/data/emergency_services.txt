@@ -1,0 +1,42 @@
+================================================================================
+FILE: emergency_services.txt
+DOCUMENT_TYPE: Medical, Fire, Security, and Terminal Emergency Protocols
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_EMERGENCY_PROTOCOLS]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_EMG_AED_001]
+[SCOPE: Cardiac Arrest & First Aid]
+- AED Locations: Automated External Defibrillators (AEDs) are mandatorily located every 200 to 300 meters along all passenger concourses. They are housed in alarmed glass cabinets. Opening the cabinet immediately alerts the Airport Operations Control Centre (AOCC).
+- Good Samaritan Protection: Most international aviation jurisdictions protect passengers who deploy an AED in good faith from civil liability.
+
+[RULE_ID: GLOBAL_EMG_THREAT_002]
+[SCOPE: Unattended Baggage & Security Threats]
+- Protocol: Passengers must not touch unattended bags. They must maintain a distance of at least 50 meters and immediately notify an airline agent, janitorial staff, or security personnel.
+- Escalation: Security forces will deploy Explosive Trace Detection (ETD) dogs and, if necessary, an EOD (Explosive Ordnance Disposal) containment unit, which may lock down the immediate concourse.
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - EMERGENCY NETWORKS (DEL, BOM, BLR)]
+--------------------------------------------------------------------------------
+[HUB: INDIA_ALL]
+[AGENCY: CISF Quick Reaction Team (QRT)]
+- Armed Response: The Central Industrial Security Force (CISF) operates heavily armed QRTs. In the event of an active threat, passengers are advised to drop to the ground, abandon all luggage, and follow verbal commands from CISF personnel.
+- Emergency Medical Services (EMS):
+  * DEL (Delhi): Handled by Medanta. The 24/7 emergency medical center is located in T3. Ambulances are pre-positioned airside to transfer critically ill incoming passengers directly to hospitals without passing through standard terminal routing.
+  * BOM (Mumbai): Handled by Apollo Hospitals. Full-fledged ICUs are available in Terminal 2 for stabilizing cardiac patients before city transfer.
+
+--------------------------------------------------------------------------------
+[SECTION: INTERNATIONAL HUBS - RESPONSE SYSTEMS]
+--------------------------------------------------------------------------------
+[HUB: DXB - Dubai International Airport]
+- Dubai Ambulance Service (DCAS): Highly advanced emergency response featuring specialized electric paramedical buggies that can navigate crowded terminals silently and rapidly.
+- Cardiac Response Time: Target response time for any medical emergency inside Terminals 1, 2, or 3 is less than 4 minutes.
+
+[HUB: LHR - London Heathrow Airport]
+- London Ambulance Service (LAS) Cycle Responders: Due to the massive footprint of Heathrow, paramedics patrol the terminals on specially equipped bicycles carrying oxygen, defibrillators, and trauma kits to bypass pedestrian congestion.
+- Metropolitan Police: Armed aviation policing units patrol all terminals. Passengers can dial 999 from any airport payphone free of charge to reach emergency services directly.
+
+[HUB: SIN - Singapore Changi Airport]
+- Airport Emergency Service (AES): A specialized fire and rescue unit unique to Changi. AES maintains a fleet of hovercraft and sea-rescue vessels because Changi’s runways are built on reclaimed land over water.
+- Changi General Hospital Link: Medical emergencies are typically routed to Changi General Hospital, located just 10 minutes away, ensuring rapid off-airport transfer.

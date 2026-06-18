@@ -1,0 +1,51 @@
+================================================================================
+FILE: transit_rules.txt
+DOCUMENT_TYPE: Connecting Flights, Minimum Connection Times, and Baggage Interlining
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_TRANSIT_PROTOCOLS]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_TRANSIT_TICKETS_001]
+[SCOPE: Itinerary Types]
+- Single PNR (Single Ticket Booking): If connecting flights are booked on a single itinerary/ticket (e.g., New York to Delhi via London on British Airways), bags are typically checked through to the final destination. The passenger stays Airside.
+- Separate Tickets (Self-Transfer): If connecting flights are booked separately (e.g., a ticket on Emirates to Dubai, and a separate ticket on FlyDubai to Mumbai), the passenger MUST clear immigration, collect baggage, clear customs, and re-check in at the departure hall. This is known as self-connecting and requires valid entry visas for the transit country.
+
+[RULE_ID: GLOBAL_TRANSIT_MCT_002]
+[SCOPE: Minimum Connection Time]
+- Airlines mandate an MCT to guarantee passengers and bags make the connection. 
+- General Domestic to Domestic (D-D): 45 to 60 minutes.
+- General Domestic to International (D-I): 60 to 90 minutes.
+- General International to International (I-I): 90 to 120 minutes.
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - TRANSIT WORKFLOWS (DEL, BOM, BLR)]
+--------------------------------------------------------------------------------
+[HUB: INDIA_ALL]
+[AGENCY: MoCA (Ministry of Civil Aviation) & BCAS]
+- I-D (International to Domestic) Transfer - CRITICAL RULE:
+  * Passengers arriving on an international flight and connecting to a domestic flight MUST clear Indian Immigration at the first port of entry.
+  * Crucially, passengers MUST collect their checked baggage at the international carousel, clear Customs with their bags, and then hand over the bags at the designated "Domestic Transfer Desk" or re-check them at the domestic terminal.
+- I-I (International to International) Transfer:
+  * Passengers staying within the international transit area do not need an Indian transit visa provided they have an onward confirmed ticket within 24 hours and do not leave the sterile transit area.
+  * Baggage is transferred automatically if on a single ticket.
+- D-I (Domestic to International) Transfer:
+  * Baggage can usually be checked through from the domestic origin to the international destination if flying the same carrier/alliance (e.g., Air India from Jaipur to Delhi to London). Immigration clearance happens at the international gateway (Delhi).
+
+[HUB: DEL - Indira Gandhi International Airport]
+- Terminal Transfers: Transferring between Terminal 3 (International/Full Service Domestic) and Terminal 1 or 2 (Low-Cost Carriers) requires landside transport. Passengers must utilize the complimentary inter-terminal shuttle buses, requiring a physical boarding pass for the onward journey, or take the Delhi Metro Airport Express Line.
+
+--------------------------------------------------------------------------------
+[SECTION: INTERNATIONAL HUBS - TRANSIT WORKFLOWS]
+--------------------------------------------------------------------------------
+[HUB: LHR - London Heathrow Airport]
+- Security Re-screening: ALL connecting passengers (I-I transit) must undergo a complete security screening of their cabin bags before entering the departure lounge, regardless of where they originated.
+- Terminal Changes: Connecting between Terminals (e.g., T5 to T2) requires taking dedicated airside "Flight Connections" buses. Passengers must scan their onward boarding passes to board these buses. Minimum connection time for inter-terminal transfers at LHR is at least 90 minutes.
+
+[HUB: SIN - Singapore Changi Airport]
+- Seamless Airside Transit: Terminals 1, 2, and 3 are connected airside by the complimentary automated Skytrain and moving walkways. Terminal 4 requires an airside shuttle bus.
+- No Re-screening: Passengers disembark directly into the main departure concourse. Because security is done at the individual gates, passengers can freely shop, eat, and use lounges across T1/T2/T3 without undergoing security until boarding time.
+
+[HUB: DXB - Dubai International Airport]
+- Concourse Connections (Terminal 3): Concourses A, B, and C within Emirates Terminal 3 are massive. Concourse A is accessed via an underground automated people mover (train). Passengers should allocate at least 30-40 minutes just for walking/transit between extreme gates.
+- I-I Transit Checks: Passengers follow red "Connections" signs. An airside security screening of cabin bags is mandatory before entering the departure level.

@@ -1,0 +1,59 @@
+================================================================================
+FILE: baggage_rules.txt
+DOCUMENT_TYPE: Global & Hub-Specific Baggage Regulations
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_POLICIES]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_CABIN_001]
+[SCOPE: General International Flights]
+- Standard Allowance: 1 piece of cabin baggage plus 1 personal item (laptop bag, handbag).
+- Maximum Weight: 7 kg to 10 kg (varies strictly by airline; low-cost carriers enforce a strict 7 kg limit).
+- Standard Dimensions: Must not exceed 55 cm x 35 cm x 25 cm (including wheels and handles).
+- Stowage: Must fit in the overhead bin or underneath the seat in front.
+
+[RULE_ID: GLOBAL_CHECKED_002]
+[SCOPE: General International Flights]
+- Economy Class Allowance: 1 to 2 pieces, total weight between 20 kg and 30 kg depending on the fare type and route (Piece concept vs. Weight concept).
+- Business Class Allowance: 2 pieces, total weight between 30 kg and 40 kg.
+- First Class Allowance: 2 to 3 pieces, total weight up to 50 kg.
+- Maximum Weight per Single Bag: 32 kg (Strict international health and safety regulation for baggage handlers; any bag exceeding 32 kg must be repacked or shipped as cargo).
+
+[RULE_ID: GLOBAL_LITHIUM_BATTERIES_003]
+[SCOPE: All Flights]
+- Power Banks & Spare Lithium-Ion Batteries: Must be carried in CABIN BAGGAGE ONLY. Strictly prohibited in checked baggage.
+- Capacity Limits:
+  * Rating under 100 Wh: Allowed without prior airline approval (maximum 20 spare batteries per passenger).
+  * Rating between 100 Wh and 160 Wh: Requires explicit prior approval from the airline (maximum 2 spare batteries per passenger).
+  * Rating exceeding 160 Wh: Strictly prohibited on passenger aircraft; must be transported via scheduled cargo flights.
+- Protection: Spare batteries must be individually protected to prevent short circuits (e.g., taped terminals or individual plastic pouches).
+
+[RULE_ID: GLOBAL_HAZARDOUS_ITEMS_004]
+[SCOPE: All Flights]
+- E-Cigarettes & Vapes: Must be carried in cabin baggage only. Recharging or using devices on board is a federal offense.
+- Lighters/Matches: Maximum of 1 small box of safety matches or 1 cigarette lighter carried ON THE PERSON. Prohibited in both checked and cabin bags.
+- Prohibited Items (Both Cabin & Checked): Explosives, fireworks, flares, compressed gases (camping cylinders, oxygen tanks), flammable liquids (gasoline, paint thinners), toxic/infectious substances, and corrosive materials (mercury thermometers, wet batteries).
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - SPECIFIC OVERRIDES (DEL, BOM, BLR, MAA, CCU)]
+--------------------------------------------------------------------------------
+[HUB: INDIA_ALL]
+[AGENCY: BCAS (Bureau of Civil Aviation Security)]
+- One Hand Bag Rule: Passengers are permitted to carry only ONE piece of cabin baggage (maximum 7 kg) plus one lady's handbag or laptop bag. 
+- Exception: Exemption applies to duty-free items purchased inside the airside terminal after security clearance.
+- Loose Batteries: Loose batteries or electronics containing removable lithium batteries must not be placed in checked baggage. If detected during inline baggage screening, the bag will be held, and the passenger will be called to the security gate for manual removal, risking flight delays.
+
+--------------------------------------------------------------------------------
+[SECTION: INTERNATIONAL HUBS - SPECIFIC OVERRIDES]
+--------------------------------------------------------------------------------
+[HUB: DXB - Dubai International Airport]
+- Flat Surface Policy: To prevent jams in the advanced baggage handling system, all checked baggage MUST have at least one flat surface.
+- Irregular Baggage: Round bags, oversized bags, irregular bundles tied with loose ropes, or bags wrapped excessively in non-standard plastic without a flat profile will be rejected at standard check-in counters. Passengers must check these at the designated "Oversized Baggage" counter, incurring additional handling fees.
+
+[HUB: SIN - Singapore Changi Airport]
+- Interline Baggage Handling: Passengers transferring between different airlines at Changi can have their baggage automatically transferred if the airlines have an active interline agreement. 
+- Early Check-In: Passengers can utilize the Jewel Changi Early Check-In lounge to drop checked luggage up to 24 hours before departure for selected airlines.
+
+[HUB: LHR - London Heathrow Airport]
+- Strict Dimension Enforcement: Low-cost and transatlantic carriers at LHR strictly enforce baggage size templates at the boarding gate. Bags exceeding dimensions are checked into the hold at a premium gate-baggage fee.

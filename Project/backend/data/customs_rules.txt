@@ -1,0 +1,68 @@
+================================================================================
+FILE: customs_rules.txt
+DOCUMENT_TYPE: Global Customs, Duties, and Declaration Regulations
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_CUSTOMS_PROTOCOLS]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_CUS_CHANNELS_001]
+[SCOPE: Arrival Terminals]
+- Green Channel (Nothing to Declare): For passengers carrying goods within the permissible customs allowance, with no prohibited or restricted items. Random X-ray checks and physical frisking may still occur.
+- Red Channel (Goods to Declare): Mandatory for passengers carrying dutiable goods, commercial merchandise, currency exceeding global limits, or restricted/prohibited items.
+- Penalty for Misdeclaration: Using the Green Channel while carrying dutiable/prohibited goods is a federal offense leading to confiscation, severe fines, and potential arrest.
+
+[RULE_ID: GLOBAL_CUS_CURRENCY_002]
+[SCOPE: Cash Declarations]
+- Standard Limit: Passengers traveling internationally must declare cash, traveler’s cheques, or bearer negotiable instruments exceeding $10,000 USD (or equivalent in foreign currency).
+- Purpose: Strictly enforced globally under Anti-Money Laundering (AML) and Counter-Terrorism Financing (CTF) laws.
+
+[RULE_ID: GLOBAL_CUS_PROHIBITED_003]
+[SCOPE: Universal Bans]
+- Wildlife: Trade in endangered species (ivory, rhino horn, exotic pets) is universally prohibited under the CITES treaty.
+- Agriculture: Fresh fruits, vegetables, seeds, plants, and unprocessed meats are generally prohibited to prevent the spread of foreign agricultural pests and diseases.
+- Narcotics: Severe international penalties for controlled substances without highly specific, authorized medical documentation.
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - SPECIFIC CUSTOMS REGULATIONS (DEL, BOM, BLR)]
+--------------------------------------------------------------------------------
+[HUB: INDIA_ALL]
+[AGENCY: CBIC (Central Board of Indirect Taxes and Customs)]
+- General Duty-Free Allowance (Indian Residents/Foreigners residing in India):
+  * For passengers arriving from countries other than Nepal, Bhutan, and Myanmar: Duty-free clearance of goods up to ₹50,000 INR.
+  * Allowance is halved to ₹15,000 INR for infants/children.
+- Laptop Allowance: ONE laptop computer (notebook) is allowed duty-free for passengers aged 18 and above, completely independent of the ₹50,000 INR general allowance.
+- Alcohol and Tobacco Allowance:
+  * Maximum 2 liters of alcoholic liquor or wine.
+  * Maximum 100 cigarettes, OR 25 cigars, OR 125 grams of tobacco.
+- Gold Allowance (Crucial RAG Anchor):
+  * Applies ONLY to Indian passengers who have been residing abroad for over 1 year.
+  * Male Passengers: Maximum 20 grams of gold, subject to a value cap of ₹50,000 INR.
+  * Female Passengers: Maximum 40 grams of gold, subject to a value cap of ₹1,00,000 INR.
+  * Anything exceeding this must be declared at the Red Channel and is subject to import duty.
+- Currency Rules:
+  * Import of Indian Currency: Strictly capped at ₹25,000 INR for residents. Non-residents/foreigners are prohibited from bringing Indian Rupees into the country.
+  * Foreign Currency Declaration: Must fill out a Currency Declaration Form (CDF) if foreign currency notes exceed $5,000 USD, or if the aggregate of foreign exchange (including traveler's cheques) exceeds $10,000 USD.
+
+--------------------------------------------------------------------------------
+[SECTION: INTERNATIONAL HUBS - SPECIFIC CUSTOMS OVERRIDES]
+--------------------------------------------------------------------------------
+[HUB: SIN - Singapore Changi Airport]
+[AGENCY: Singapore Customs]
+- Strict Prohibitions: The import of chewing gum (except approved oral dental/therapeutic gum), chewing tobacco, electronic cigarettes (vapes), vaporizers, and any related accessories is strictly illegal and yields heavy fines at the checkpoint.
+- Alcohol Concession: Travelers arriving from countries other than Malaysia who have spent at least 48 hours outside Singapore are entitled to a duty-free concession of:
+  * 1L Spirits + 1L Wine + 1L Beer, OR
+  * 2L Wine + 1L Beer, OR
+  * 1L Wine + 2L Beer.
+- Cigarette Strictness: NO duty-free concession exists for cigarettes or tobacco products. Every single stick must be declared and taxes paid at the Red Channel. Fines start at $200 SGD per undeclared packet.
+
+[HUB: DXB - Dubai International Airport]
+[AGENCY: Dubai Customs]
+- Pharmaceutical Restrictions: Dubai enforces incredibly strict regulations on medications. Many common over-the-counter drugs globally (e.g., Codeine-based painkillers, certain ADHD medications, tranquilizers) are considered controlled substances in the UAE. Passengers must carry an approved permit from the UAE Ministry of Health and Prevention (MoHAP) and an original, attested doctor's prescription.
+- Allowances: Duty-free allowance of 400 cigarettes (or AED 2,000 value of cigars/tobacco) and 4 liters of alcohol (or 2 cartons of beer). Non-Muslim passengers only for alcohol.
+
+[HUB: LHR - London Heathrow Airport]
+[AGENCY: UK Border Force]
+- Post-Brexit Allowances: Passengers arriving from both EU and non-EU countries face the same customs allowances.
+- General Allowance: Up to £390 worth of other goods (electronics, perfume, souvenirs).
+- Alcohol: 42 liters of beer, 18 liters of still wine, AND either 4 liters of spirits/strong liqueurs (over 22% ABV) OR 9 liters of fortified wine/sparkling wine.

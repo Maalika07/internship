@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UGOCC - Command Center</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        
+        <aside class="sidebar">
+            <div class="logo">
+                <h1>UGOCC</h1>
+                <p>Unified Command</p>
+            </div>
+            <ul class="nav-links">
+                <li class="active"><i class="fa-solid fa-plane"></i> Flight Ops</li>
+                <li><i class="fa-solid fa-tower-broadcast"></i> Gate Control</li>
+                <li><i class="fa-solid fa-wrench"></i> Maintenance</li>
+                <li><i class="fa-solid fa-gas-pump"></i> Fueling</li>
+                <li><i class="fa-solid fa-suitcase"></i> Baggage</li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            
+            <div class="emergency-ticker">
+                <div class="ticker-label"><i class="fa-solid fa-bullhorn"></i> BROADCAST</div>
+                <div class="ticker-message" id="ticker-display">SYSTEM: Initializing graph topology...</div>
+                <div class="ticker-input">
+                    <input type="text" id="broadcast-input" placeholder="Broadcast emergency...">
+                    <button id="broadcast-btn"><i class="fa-solid fa-paper-plane"></i></button>
+                </div>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <h3>System Status</h3>
+                    <p class="status-good">Nominal</p>
+                </div>
+                <div class="metric-card">
+                    <h3>Active Flights</h3>
+                    <p class="status-info" id="active-flight-count">Loading...</p>
+                </div>
+            </div>
+
+            <div class="flight-matrix-container">
+                <div class="matrix-header">
+                    <h2>Live Flight Matrix</h2>
+                    <span class="badge">Neo4j Sync</span>
+                </div>
+                <div class="table-wrapper">
+                    <table id="flight-table">
+                        <thead>
+                            <tr>
+                                <th>Flight ID</th>
+                                <th>Terminal-Gate</th>
+                                <th>Delay</th>
+                                <th>Weather</th>
+                                <th>Risk</th>
+                            </tr>
+                        </thead>
+                        <tbody id="flight-table-body">
+                            <tr><td colspan="5" class="loading-text">Fetching data from backend...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+
+        <aside class="ai-copilot">
+            <div class="copilot-header">
+                <i class="fa-solid fa-robot"></i>
+                <div>
+                    <h2>AI Copilot</h2>
+                    <p>Agentic + RL Policy</p>
+                </div>
+            </div>
+            
+            <div class="chat-history" id="chat-history">
+                <div class="message ai-message">
+                    <div class="avatar"><i class="fa-solid fa-robot"></i></div>
+                    <div class="bubble">Autonomous Agent initialized. How can I assist?</div>
+                </div>
+            </div>
+
+            <div class="chat-input-area">
+                <input type="text" id="chat-input" placeholder="Query operations graph...">
+                <button id="chat-send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+            </div>
+        </aside>
+
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

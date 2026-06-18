@@ -1,0 +1,46 @@
+================================================================================
+FILE: special_assistance.txt
+DOCUMENT_TYPE: PRM (Passengers with Reduced Mobility), Wheelchairs, and Hidden Disabilities
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_ASSISTANCE]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_SPEC_WHEELCHAIR_001]
+[SCOPE: International Aviation Wheelchair Codes]
+- WCHR (Wheelchair Ramp): Passenger can walk short distances and climb stairs but needs a wheelchair for long distances across the terminal.
+- WCHS (Wheelchair Steps): Passenger cannot climb stairs but can walk short distances to their seat inside the aircraft cabin.
+- WCHC (Wheelchair Cabin Seat): Passenger is completely immobile. Requires a wheelchair to the aircraft and physical lifting/aisle-chair assistance directly to their cabin seat.
+- Booking Requirement: Wheelchair assistance MUST be booked directly with the airline at least 48 hours prior to departure to guarantee availability.
+
+[RULE_ID: GLOBAL_SPEC_HIDDEN_002]
+[SCOPE: Invisible Disabilities]
+- Sunflower Lanyard Program: Globally recognized scheme. Passengers with hidden disabilities (autism, anxiety, dementia, hearing loss) can request a free Sunflower Lanyard at the airport information desk. This subtly alerts airport staff and security personnel that the passenger may need extra time, clear instructions, or quiet spaces, without requiring them to explain their condition.
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - ASSISTANCE & ACCESSIBILITY (DEL, BOM, BLR)]
+--------------------------------------------------------------------------------
+[HUB: INDIA_ALL]
+[AGENCY: CISF & Airline Ground Handlers]
+- Security Protocol for PRM: Wheelchair-bound passengers undergo physical pat-down checks by CISF officers in private enclosures instead of walking through the Door Frame Metal Detector (DFMD). Their wheelchairs and medical equipment (e.g., CPAP machines, prosthetics) are subjected to explosive trace detection (ETD) swabbing.
+- Buggy Services: Free electric buggies operate airside in the long concourses of DEL T3, BOM T2, and BLR T2. Priority is given to senior citizens, pregnant women, and passengers traveling with infants.
+
+[HUB: BLR - Kempegowda International Airport]
+- BLR Airport app features highly detailed indoor navigation with audio guidance designed specifically for visually impaired travelers, routing them away from obstacles and directly to gates or tactile paths.
+
+--------------------------------------------------------------------------------
+[SECTION: INTERNATIONAL HUBS - SPECIALIZED INFRASTRUCTURE]
+--------------------------------------------------------------------------------
+[HUB: DXB - Dubai International Airport]
+- People of Determination: The UAE uses the official term "People of Determination" for individuals with special needs.
+- Autism Friendly Route: DXB features a certified "Autism Friendly Route" through the airport, minimizing sensory overload. The route bypasses high-noise and flashing-light zones and provides prioritized processing through check-in, passport control, and security.
+- Specialized Taxis: Dedicated wheelchair-accessible minivans with hydraulic lifts are available at the RTA taxi ranks outside T1, T2, and T3 without prior booking.
+
+[HUB: LHR - London Heathrow Airport]
+- Help Buses: Fully accessible inter-terminal transit buses designed with kneeling suspension and heavy-duty ramps for power chairs.
+- Sensory Rooms: Terminal 3 offers a dedicated sensory room for passengers needing a calming environment away from the terminal noise.
+- Assistance Points: Designated blue "Assistance Point" totems are located in car parks, rail stations, and terminal entrances. Passengers can press the button to immediately summon an assistance agent to their exact location with a wheelchair.
+
+[HUB: SIN - Singapore Changi Airport]
+- Care@Changi Program: Provides extensive support for passengers with invisible disabilities. Changi staffs "Changi Care Ambassadors" explicitly trained to assist passengers experiencing panic attacks, sensory overload, or dementia confusion.
+- Companion Restrooms: Wide-berth, fully automated companion restrooms are prevalent across all terminals to allow caregivers of the opposite gender to assist disabled travelers safely.

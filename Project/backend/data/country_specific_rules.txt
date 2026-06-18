@@ -1,0 +1,42 @@
+================================================================================
+FILE: country_specific_rules.txt
+DOCUMENT_TYPE: High-Risk Bans, Contraband, and Border Control Peculiarities
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_RESTRICTIONS]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_RULES_AGRI_001]
+[SCOPE: Biosecurity]
+- Raw Agriculture: Most countries heavily restrict or ban the import of fresh fruits, vegetables, seeds, and raw meats to prevent the introduction of foreign pests and pathogens. Failure to declare these items at the border results in immediate confiscation and severe financial penalties.
+- Counterfeit Goods: Importing fake designer bags, watches, or pirated media for commercial resale is globally illegal. Customs authorities may seize single items even if for personal use.
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - SEVERE RESTRICTIONS & BANS]
+--------------------------------------------------------------------------------
+[HUB: INDIA_ALL]
+[AGENCY: MoCA, Customs, & Telecommunications]
+- Satellite Phones (CRITICAL BAN): The import and use of satellite phones (e.g., Thuraya, Iridium) in India is STRICTLY ILLEGAL without prior explicit clearance from the Department of Telecommunications (DoT). Foreign tourists arriving with satellite phones in their luggage will have the devices seized, face heavy fines, and risk immediate arrest under the Indian Telegraph Act.
+- E-Cigarettes (CRITICAL BAN): Under the Prohibition of Electronic Cigarettes Act, the production, import, export, transport, sale, and distribution of e-cigarettes and vapes are entirely BANNED in India. Passengers arriving from abroad with vapes in their luggage will have them confiscated by Indian Customs at arrival.
+- Drones: Foreigners are prohibited from bringing drones into India without prior authorization from the Directorate General of Civil Aviation (DGCA) and the Ministry of Home Affairs. Drones found in tourist luggage without a permit will be confiscated at the Red Channel.
+- Maps: Bringing physical maps or literature that incorrectly depict the external boundaries of India is a criminal offense.
+
+--------------------------------------------------------------------------------
+[SECTION: INTERNATIONAL HUBS - HIGH-RISK CONTRABAND]
+--------------------------------------------------------------------------------
+[HUB: DXB - Dubai International Airport]
+[AGENCY: Dubai Customs & MoHAP]
+- Poppy Seeds Ban: The import of poppy seeds (often used in baking) is strictly prohibited. Finding even trace amounts in luggage can result in drug trafficking charges.
+- Medication Laws: The UAE has zero tolerance for specific medications. Common global over-the-counter and prescription drugs—including codeine, pseudoephedrine (found in cold medicines), and ADHD stimulants (Adderall, Ritalin)—are classed as controlled narcotic substances. Passengers MUST obtain prior approval via the MoHAP digital portal and carry attested prescriptions, or face deportation/imprisonment.
+- Adult Material: The import of pornography or culturally insensitive material is illegal. Customs frequently screens electronic devices (laptops, hard drives) for prohibited digital content.
+
+[HUB: SIN - Singapore Changi Airport]
+[AGENCY: Singapore Customs]
+- Chewing Gum Ban: The importation of chewing gum is entirely prohibited, except for medically prescribed oral therapeutic gum.
+- Tobacco Penalties: There is ZERO duty-free allowance for cigarettes or tobacco products. Every single stick must be declared. Bringing in an undeclared open pack of cigarettes carries a baseline fine of $200 SGD.
+- Vaping: The import, possession, and use of vaporizers/e-cigarettes are strictly illegal, carrying steep fines.
+
+[HUB: LHR - London Heathrow Airport]
+[AGENCY: DEFRA & UK Border Force]
+- Meat and Dairy: Passengers traveling from a country OUTSIDE the EU are strictly prohibited from bringing in any meat, meat products, milk, or dairy products (including cheeses). 
+- Weapons Strictness: UK laws on offensive weapons are incredibly strict. Pepper spray, mace, disguised knives (e.g., credit card knives), and even certain types of martial arts equipment are classified as illegal firearms/weapons. Ignorance of UK law is not an accepted defense, and possession leads to criminal prosecution.

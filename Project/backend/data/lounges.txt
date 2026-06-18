@@ -1,0 +1,59 @@
+================================================================================
+FILE: lounges.txt
+DOCUMENT_TYPE: Airport Lounge Access, Facilities, and Restrictions
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_LOUNGE_RULES]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_LOUNGE_ACCESS_001]
+[SCOPE: Entry Mechanisms]
+- Airline Status: Access granted to First/Business class ticket holders, or elite tier frequent flyer members (e.g., Star Alliance Gold, Oneworld Sapphire/Emerald, SkyTeam Elite Plus).
+- Lounge Programs: Independent networks like Priority Pass, DragonPass, and LoungeKey allow access via mobile QR codes or physical cards.
+- Credit Cards: Premium travel credit cards (Amex Platinum, Chase Sapphire Reserve) offer direct network access or complimentary lounge passes.
+- Walk-in / Pay-per-use: Many independent lounges allow passengers to purchase 3-hour or 6-hour access passes at the door, subject to capacity.
+
+[RULE_ID: GLOBAL_LOUNGE_TIME_002]
+[SCOPE: Time Limits]
+- The standard global time limit for lounge access prior to a flight is 3 HOURS. Early arrivals may be turned away if the lounge is near capacity. Transit passengers with long layovers can sometimes bypass this rule in specific transit hotels/lounges.
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - LOUNGE ECOSYSTEM (DEL, BOM, BLR)]
+--------------------------------------------------------------------------------
+[HUB: INDIA_ALL]
+[AGENCY: Airport Authority & Private Operators]
+- Credit Card Penetration: India has a unique, high-penetration credit card lounge access market. Many mid-tier Visa, Mastercard, and RuPay cards offer complimentary domestic lounge access.
+- Authentication Fee: Accessing a lounge via a credit card in India typically requires a nominal swipe authorization fee of ₹2 INR or ₹25 INR (depending on the network), which is usually reversed or not settled.
+- Capacity Issues: Due to the democratization of access via credit cards, domestic lounges at DEL, BOM, and BLR frequently experience severe overcrowding, resulting in queueing systems outside the lounge during peak morning (05:00-08:00) and evening (17:00-20:00) banks.
+
+[HUB: BOM - Chhatrapati Shivaji Maharaj International Airport]
+- Premium Lounges:
+  * The Adani Lounge (Terminal 2, Domestic & International): The primary contract lounge.
+  * GVK/Adani First Class Lounge: Strictly reserved for top-tier elite and First Class ticket holders; does not accept Priority Pass or domestic credit cards to maintain exclusivity.
+
+[HUB: DEL - Indira Gandhi International Airport]
+- Encalm Lounges: The predominant operator in Delhi.
+  * T3 Domestic: Encalm Lounge (located post-security).
+  * T3 International: Encalm Privé (a massive facility for business/first-class passengers, replacing former airline-specific lounges). 
+
+--------------------------------------------------------------------------------
+[SECTION: INTERNATIONAL HUBS - FLAGSHIP LOUNGES]
+--------------------------------------------------------------------------------
+[HUB: DXB - Dubai International Airport]
+- Emirates Network (Terminal 3):
+  * Emirates operates massive, dedicated First Class and Business Class lounges spanning entire concourses (A, B, and C). These lounges feature direct gate boarding—passengers can board the aircraft directly from the lounge without returning to the main concourse.
+  * Amenities include complimentary Moët & Chandon champagne bars, Timeless Spa (complimentary 15-min treatments for First Class), and full-scale international buffets.
+- Independent Lounges: Marhaba Lounges are available across all terminals for Priority Pass/LoungeKey holders and walk-in passengers.
+
+[HUB: SIN - Singapore Changi Airport]
+- Singapore Airlines Network:
+  * SilverKris Lounge (T2 & T3): Divided into Business Class, First Class, and The Private Room (an ultra-exclusive dining room restricted ONLY to passengers flying Singapore Airlines Suites/First Class; elite status alone does not grant access).
+  * KrisFlyer Gold Lounge: Designed specifically for Star Alliance Gold members flying in Economy Class.
+- Transit Lounges: Ambassador Transit Lounges (T2 & T3) function as pay-per-use facilities offering nap suites, gymnasiums, and showers, ideal for passengers on separate tickets or long layovers.
+
+[HUB: LHR - London Heathrow Airport]
+- British Airways Network (Terminal 5):
+  * Galleries Club Lounges (Business Class / Oneworld Sapphire).
+  * Galleries First Lounge (Oneworld Emerald).
+  * The Concorde Room: Ultra-exclusive lounge reserved strictly for BA First Class ticket holders and Concorde Room Card holders, featuring private dining booths and cabanas.
+- Terminal 2 (Star Alliance Hub): Features independent flagship lounges for Singapore Airlines, Air Canada, and United Airlines, all of which are accessible to Star Alliance Gold members.

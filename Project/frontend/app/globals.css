@@ -1,0 +1,218 @@
+@import "tailwindcss";
+
+:root {
+  --color-bg: #070B14;
+  --color-surface: #101826;
+  --color-muted: #94A3B8;
+  --color-primary: #F8FAFC;
+  --color-accent-blue: #3B82F6;
+  --color-accent-cyan: #06B6D4;
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
+  --color-card: #101826;
+  --glass: rgba(255, 255, 255, 0.05);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --radius-lg: 1rem;
+  --radius-md: 0.75rem;
+  --radius-sm: 0.5rem;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+}
+
+body {
+  min-height: 100%;
+  margin: 0;
+  background: linear-gradient(180deg, var(--color-bg) 0%, #030508 100%);
+  color: var(--color-primary);
+  font-family: 'Inter', 'Sora', 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0d1117;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2c3440;
+  border: 2px solid #0d1117;
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #495464;
+}
+
+@keyframes flight-stream {
+  0% {
+    opacity: 0;
+    transform: translate3d(-24%, 0, 0);
+  }
+  12% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(92%, -10px, 0);
+  }
+}
+
+@keyframes scanline {
+  0%,
+  100% {
+    transform: translateY(-18%);
+  }
+  50% {
+    transform: translateY(118%);
+  }
+}
+
+@keyframes signal-ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.82);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@keyframes typing {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.flight-stream {
+  animation: flight-stream 8.8s ease-in-out infinite;
+}
+
+/* Layout helpers */
+.app-container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.site-header {
+  backdrop-filter: blur(8px);
+  background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+}
+
+.logo-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+}
+
+.accent-pill {
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  color: black;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+/* Role card styles */
+.role-card {
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  border: 1px solid rgba(255,255,255,0.04);
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+.role-card:hover {
+  transform: translateY(-6px) scale(1.01);
+  box-shadow: 0 10px 30px rgba(15,23,42,0.6);
+}
+
+.glass-hero {
+  background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.03));
+  border: 1px solid rgba(255,255,255,0.03);
+}
+
+.scanline {
+  animation: scanline 5.5s ease-in-out infinite;
+}
+
+.signal-ring {
+  animation: signal-ring 2.4s ease-out infinite;
+}
+
+.typing-dot {
+  animation: typing 1.2s ease-in-out infinite;
+}
+
+/* ─── Login page animations ─── */
+@keyframes loginSlideInRight {
+  from { opacity: 0; transform: translateX(40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes loginSlideInLeft {
+  from { opacity: 0; transform: translateX(-40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes loginFadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes loginPulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(32, 200, 160, 0.15); }
+  50%      { box-shadow: 0 0 20px 4px rgba(32, 200, 160, 0.1); }
+}
+
+.login-slide-in-right {
+  animation: loginSlideInRight 0.35s ease-out;
+}
+
+.login-slide-in-left {
+  animation: loginSlideInLeft 0.35s ease-out;
+}
+
+.login-fade-in-up {
+  animation: loginFadeInUp 0.4s ease-out;
+}
+
+.login-pulse-glow {
+  animation: loginPulseGlow 3s ease-in-out infinite;
+}

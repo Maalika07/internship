@@ -1,0 +1,45 @@
+================================================================================
+FILE: gst_tax_refunds.txt
+DOCUMENT_TYPE: Tourist Tax, VAT, and GST Refund Mechanisms
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_TAX_REFUNDS]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_TAX_ELIGIBILITY_001]
+[SCOPE: Universal Principles]
+- Non-Resident Status: Refunds are strictly for non-resident tourists. Citizens, long-term visa holders, and residents of the departure country are universally ineligible.
+- Unused Goods: To qualify for a tax export refund, the purchased goods must be unconsumed, unworn, and remain in their original packaging until they leave the country. Consumables (e.g., hotel bills, restaurant meals, consumed chocolates) are not eligible.
+- Time Limit: Export validation usually must occur within 60 to 90 days of the purchase date.
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - GST REFUND REALITY]
+--------------------------------------------------------------------------------
+[HUB: INDIA_ALL]
+[AGENCY: CBIC (Central Board of Indirect Taxes and Customs)]
+- NO High-Street Refund Scheme: Unlike Europe or Singapore, India DOES NOT currently operate an active retail GST refund scheme for international tourists purchasing goods in city shops and claiming the tax back at the airport.
+- Duty-Free Airside Only: The only way foreign tourists can purchase tax-free goods in India is by shopping at the officially designated "Duty-Free" shops located AIRSIDE (past immigration and security) at major airports like DEL, BOM, and BLR.
+- Currency Limits at Duty-Free: Purchases at Indian duty-free shops can be made in foreign currency or INR. However, payments in Indian Rupees (INR) are strictly capped at ₹25,000 INR per passenger.
+
+--------------------------------------------------------------------------------
+[SECTION: INTERNATIONAL HUBS - ADVANCED REFUND SYSTEMS]
+--------------------------------------------------------------------------------
+[HUB: SIN - Singapore Changi Airport]
+[AGENCY: Singapore Customs]
+- System: eTRS (Electronic Tourist Refund Scheme).
+- Minimum Spend: Must spend at least $100 SGD (including GST). Passengers can pool up to 3 same-day receipts from the same retailer to hit this minimum.
+- Process: Completely automated. Tourists scan their passport at eTRS self-help kiosks located in the departure halls (both landside before check-in, and airside). No manual forms are required if the retailer captured the passport digitally at the point of sale.
+- Refund Methods: Cash, Credit Card, or Alipay/WeChat Pay.
+
+[HUB: DXB - Dubai International Airport]
+[AGENCY: Federal Tax Authority (FTA) & Planet Payment]
+- System: Planet Tax Free. 100% paperless validation system.
+- Minimum Spend: AED 250.
+- Process: Tourists must validate their purchases at Planet Kiosks or manned desks BEFORE checking their bags. The system uses the QR code printed on the tax-free tag.
+- Limits: The maximum VAT refund that can be claimed in physical CASH is AED 35,000 per tourist. Any amount exceeding this MUST be refunded to a nominated Credit or Debit card.
+
+[HUB: LHR - London Heathrow Airport]
+[AGENCY: UK Border Force]
+- Post-Brexit Abolition (CRITICAL RULE): The UK government has ABOLISHED the VAT Retail Export Scheme for Great Britain. 
+- No Airport Refunds: Tourists can NO LONGER buy goods in London, pack them in their suitcase, and claim a 20% VAT refund at Heathrow Airport. The traditional VAT stamp counters do not exist for passenger luggage.
+- Direct Export Alternative: To shop tax-free, tourists must use the "Shop & Ship" method at major retailers (like Harrods or Selfridges), where the store removes the VAT but mandatorily ships the goods directly to the tourist's home address overseas. The goods cannot be handed to the tourist in the UK.

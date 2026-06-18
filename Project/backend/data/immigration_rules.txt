@@ -1,0 +1,18 @@
+================================================================================
+FILE: immigration_rules.txt
+DOCUMENT_TYPE: Passports, Visas, and Border Control Regulations
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_IMMIGRATION_STANDARDS]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_IMM_PASSPORT_001]
+- Passport Validity: Passports must be valid for a MINIMUM of 6 months from the intended date of arrival in the destination country. 
+- Blank Pages: Passports must contain at least 2 blank pages for entry and exit visa stamps.
+- Condition: Passports with damaged covers, torn pages, unreadable data strips, or water damage will be rejected by airline check-in staff and border control officers.
+
+[RULE_ID: GLOBAL_IMM_VISAS_002]
+- Compliance: Passengers must possess a valid physical Visa, Electronic Visa (e-Visa), or qualify for a Visa-on-Arrival (VoA) / Visa Waiver program as determined by their nationality and destination country.
+- OK to Board (OTB): Mandatory verification process for citizen passport holders of certain countries (e.g., India, Pakistan, Bangladesh) traveling to specific Gulf countries (UAE, Oman, Qatar, Saudi Arabia). The airline must update the "OK to Board" status in their reservation system prior to check-in, or boarding will be denied.
+
+--------------------------------------------------------------------------------

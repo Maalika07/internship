@@ -1,0 +1,56 @@
+================================================================================
+FILE: airport_facilities.txt
+DOCUMENT_TYPE: Terminal Amenities, Entertainment, Wellness, and Sleeping Options
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_FACILITIES]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_FAC_MEDICAL_001]
+[SCOPE: All Terminals]
+- First Aid & Emergency: All international terminals maintain a 24/7 emergency medical center equipped with defibrillators, basic trauma care, and ambulance dispatch capabilities.
+- Pharmacies: Over-the-counter (OTC) medicines are available in airside and landside pharmacies, but passengers must present valid boarding passes for airside purchases.
+
+[RULE_ID: GLOBAL_FAC_SMOKING_002]
+[SCOPE: Smoking Regulations]
+- Prohibition: Smoking (including e-cigarettes and vapes) is strictly prohibited in all general indoor areas of international airports.
+- Designated Areas: Smoking is only permitted in explicitly marked, ventilated "Smoking Lounges" located past security screening (airside) or designated zones outside the terminal building (landside).
+
+[RULE_ID: GLOBAL_FAC_PRAYER_003]
+[SCOPE: Multi-Faith Rooms]
+- Multi-faith prayer rooms are standard across major international hubs, typically segregated by gender and equipped with ablution (Wudu) wash facilities.
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - FACILITIES (DEL, BOM, BLR)]
+--------------------------------------------------------------------------------
+[HUB: INDIA_ALL]
+- Medical Partners: Terminal medical emergencies and clinics are typically operated by Apollo Hospitals (DEL) or Medanta. Free emergency consultations are provided, but medications are chargeable.
+- Water Stations: RO (Reverse Osmosis) purified drinking water fountains are available free of charge across all departure gates. Passengers are encouraged to carry empty bottles through security to refill.
+
+[HUB: DEL - Indira Gandhi International Airport]
+- Sleeping Pods: "Snooze At My Space" pods are available in Terminal 3 (International Departures). They offer hourly rental beds with Wi-Fi, luggage storage, and charging ports.
+- Transit Hotel: Holiday Inn Express operates an airside transit hotel within Terminal 3, accessible only to passengers with a valid international onward boarding pass.
+
+[HUB: BOM - Chhatrapati Shivaji Maharaj International Airport]
+- Wellness: T2 features the Niranta Airport Transit Hotel and Lounge, offering hourly rates, spa therapies, and express foot massages directly in the terminal.
+- Art Collection: T2 houses the "Jaya He" GVK New Museum, featuring over 5,000 pieces of Indian artifacts spanning 3 kilometers of the terminal walls.
+
+--------------------------------------------------------------------------------
+[SECTION: INTERNATIONAL HUBS - ADVANCED FACILITIES]
+--------------------------------------------------------------------------------
+[HUB: SIN - Singapore Changi Airport]
+- Jewel Changi: A massive mixed-use complex connected to Terminals 1, 2, and 3. Features the HSBC Rain Vortex (world's tallest indoor waterfall), Canopy Park, and 280+ retail/dining outlets. Accessible LANDSIDE (before immigration).
+- Nature Integrations (Airside):
+  * Terminal 1: Water Lily Garden.
+  * Terminal 2: Sunflower Garden (outdoor rooftop) and Enchanted Garden.
+  * Terminal 3: Butterfly Garden (featuring over 1,000 tropical butterflies).
+- Free Cinemas: Terminals 2 and 3 offer free 24-hour movie theaters for transit passengers.
+- Free Singapore Tour: Transit passengers with layovers between 5.5 and 24 hours are eligible for complimentary 2.5-hour guided bus tours of the city, requiring entry visa eligibility.
+
+[HUB: DXB - Dubai International Airport]
+- Sleep 'n Fly: Located in Terminals 1 and 3, offering Igloo-style sleep pods and double cabins for hourly rental.
+- G-Force Health Club: Located in Terminal 3 (Concourses B and C), offering gym equipment, swimming pool, jacuzzis, and shower facilities for an hourly fee.
+
+[HUB: LHR - London Heathrow Airport]
+- Family Facilities: Dedicated "Stay & Play" zones available in all terminals for children under 15, featuring slides, interactive games, and soft play areas.
+- Pharmacy: Boots Pharmacy operates extensive airside stores across all terminals, including baby formula and emergency health supplies.

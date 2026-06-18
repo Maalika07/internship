@@ -1,0 +1,50 @@
+================================================================================
+FILE: transportation.txt
+DOCUMENT_TYPE: Airport Connectivity, Inter-terminal Transit, and Taxis
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_TRANSPORT]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_TRANS_RIDEHAIL_001]
+[SCOPE: App-based Taxis (Uber, Ola, Lyft, Careem)]
+- Designated Zones: Ride-hailing apps are banned from using general arrival curbs to prevent congestion. Passengers must follow green or yellow signage to designated "App-Based Ride Areas" or "Ride-Share Pick-up Zones," usually located in adjacent parking garages.
+- Surcharges: An airport pickup toll or parking surcharge is automatically added to the app's final fare.
+
+[RULE_ID: GLOBAL_TRANS_INTERTERMINAL_002]
+[SCOPE: Moving Between Terminals]
+- Free Transit: All major airports provide a free mechanism (Automated People Mover/Train or Shuttle Bus) to move between unconnected terminals.
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - TRANSPORT NETWORKS (DEL, BOM, BLR)]
+--------------------------------------------------------------------------------
+[HUB: DEL - Indira Gandhi International Airport]
+- Metro (Orange Line): The Delhi Metro Airport Express Line (Line 10) operates at 120 km/h, connecting New Delhi Railway Station (NDLS) to Terminal 3 in exactly 20 minutes. It does NOT stop at Terminal 1.
+- Terminal 1 Access: Passengers departing from T1 must take a cab, use the Magenta Line Metro (T1 IGI Airport Station), or take the free shuttle bus from the T3 Aerocity metro stop.
+- Prepaid Cabs: Government-approved black-and-yellow or green prepaid taxi booths are available inside the arrival halls of T1 and T3. Passengers pay upfront, avoiding surge pricing and haggling.
+
+[HUB: BLR - Kempegowda International Airport]
+- Vayu Vajra (BMTC Buses): High-frequency, air-conditioned Volvo buses connect the airport (which is ~35 km from the city center) to major tech parks and neighborhoods (e.g., Electronic City, Whitefield).
+- App Cabs: Massive dedicated zones for Uber, Ola, and BluSmart (all-electric cabs). BluSmart allows advance scheduling with zero cancellation policy from the driver.
+
+[HUB: BOM - Chhatrapati Shivaji Maharaj International Airport]
+- Auto Rickshaws: Three-wheeler auto rickshaws are ONLY permitted at Terminal 1 (Domestic/Santacruz). They are legally banned from operating at or entering Terminal 2 (International/Sahar). T2 passengers must use four-wheeler taxis, Ubers, or buses.
+- Metro: The Mumbai Metro Line 3 (Aqua Line) connects T2 to major commercial hubs like BKC and South Mumbai.
+
+--------------------------------------------------------------------------------
+[SECTION: INTERNATIONAL HUBS - RAIL AND EXPRESS CONNECTIONS]
+--------------------------------------------------------------------------------
+[HUB: LHR - London Heathrow Airport]
+- Heathrow Express: Premium direct train from Terminals 2, 3, and 5 to London Paddington Station. Takes exactly 15 minutes. High ticket cost.
+- Elizabeth Line: A modern commuter line offering direct trains to central London (Bond Street, Canary Wharf) taking around 35-40 minutes.
+- London Underground (Tube): The Piccadilly Line (Dark Blue) provides the cheapest connection to central London, taking approximately 50-60 minutes.
+- Inter-terminal: T2 and T3 are a short walk from each other. T4 and T5 require taking the free Heathrow Express transfer train or free underground tube transfer.
+
+[HUB: SIN - Singapore Changi Airport]
+- MRT (Mass Rapid Transit): Changi Airport is connected to the MRT East-West Line (Green Line). Passengers must board the train at the airport station (basement of T2 and T3) and transfer at Tanah Merah station to head toward the city center.
+- Taxis: Metered taxis are available 24/7 at taxi stands in the arrival areas of all terminals. An "Airport Surcharge" of $8 SGD (peak) or $6 SGD (off-peak) is applied on top of the meter fare.
+- Skytrain: Operates between Terminals 1, 2, and 3 on both the airside and landside. Operates from 05:00 to 01:30. During offline hours, free shuttle buses are provided.
+
+[HUB: DXB - Dubai International Airport]
+- Dubai Metro: The Red Line has direct air-conditioned stations at Terminal 1 and Terminal 3. Metro operates from 05:00 to midnight (Saturday-Wednesday), 05:00 to 01:00 (Thursday), and 08:00 to midnight (Friday). A Nol Card must be purchased to ride.
+- Dubai Taxis: Cream-colored RTA taxis are available at all terminals. A mandatory airport flag-fall rate of 25 AED is applied the moment the meter starts.
