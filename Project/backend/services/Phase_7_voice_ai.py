@@ -1,18 +1,19 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
+import subprocess
 import sys
+import tempfile
+import threading
 import time
 import wave
-import tempfile
-import logging
-import threading
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
-import whisper
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(message)s",
@@ -37,17 +38,53 @@ AIRPORT_KEYWORDS = {
     "runway": ["runway", "taxiway", "landing", "takeoff"],
 }
 
+
+def _load_whisper_module():
+    """Import openai-whisper lazily; it is heavy and downloads model weights."""
+    try:
+        import whisper  # type: ignore
+    except (ImportError, OSError) as exc:
+        logger.warning("Whisper unavailable (%s) -- voice transcription disabled.", exc)
+        return None
+    return whisper
+
+
 class WhisperTranscriber:
-    def __init__(self, model_name: str = "base") -> None:
-        logger.info(f"Whisper Loading model: {model_name} ...")
+    def __init__(self, model_name: str = "base", lazy: bool = True) -> None:
         self.model_name = model_name
-        self.model = whisper.load_model(model_name)
-        device = next(self.model.parameters()).device
-        logger.info(f"Whisper Model loaded on {device}")
+        self._model = None
+        self._lock = threading.Lock()
+        if not lazy:
+            self._ensure_model()
+
+    @property
+    def available(self) -> bool:
+        return _load_whisper_module() is not None
+
+    def _ensure_model(self):
+        if self._model is not None:
+            return self._model
+        with self._lock:
+            if self._model is not None:
+                return self._model
+            whisper = _load_whisper_module()
+            if whisper is None:
+                raise RuntimeError(
+                    "Whisper is not installed. Install with 'pip install openai-whisper'."
+                )
+            logger.info("Whisper loading model: %s ...", self.model_name)
+            self._model = whisper.load_model(self.model_name)
+            try:
+                device = next(self._model.parameters()).device
+            except (AttributeError, StopIteration):
+                device = "cpu"
+            logger.info("Whisper model loaded on %s", device)
+            return self._model
 
     def transcribe_file(self, audio_path: str) -> dict:
-        logger.info(f"Whisper Transcribing: {audio_path}")
-        result = self.model.transcribe(
+        model = self._ensure_model()
+        logger.info("Whisper transcribing: %s", audio_path)
+        result = model.transcribe(
             audio_path,
             language="en",
             task="transcribe",
@@ -55,20 +92,21 @@ class WhisperTranscriber:
             condition_on_previous_text=True,
             no_speech_threshold=0.6,
         )
-        text = result["text"].strip()
-        lang = result.get("language", "en")
-        logger.info(f"Whisper Transcribed ({lang}): '{text}'")
+        text = (result.get("text") or "").strip()
+        logger.info("Whisper transcribed (%s): '%s'", result.get("language", "en"), text)
         return result
 
     def transcribe_array(self, audio_array: np.ndarray) -> str:
-        result = self.model.transcribe(
+        model = self._ensure_model()
+        result = model.transcribe(
             audio_array.astype(np.float32),
             language="en",
             task="transcribe",
             fp16=False,
             no_speech_threshold=0.6,
         )
-        return result["text"].strip()
+        return (result.get("text") or "").strip()
+
 
 class AudioRecorder:
     def __init__(
@@ -87,11 +125,16 @@ class AudioRecorder:
     @staticmethod
     def _check_sounddevice() -> bool:
         try:
-            import sounddevice
+            import sounddevice  # noqa: F401
+
             return True
         except (ImportError, OSError):
-            logger.warning("Recorder sounddevice not install -- use --file or --text mode.")
+            logger.warning("Recorder sounddevice not installed -- use --file or --text mode.")
             return False
+
+    @property
+    def available(self) -> bool:
+        return self._sd_available
 
     def record(self) -> Optional[np.ndarray]:
         if not self._sd_available:
@@ -100,8 +143,8 @@ class AudioRecorder:
         import sounddevice as sd
 
         print("\n Listening... (speak now, auto-stops after silence)")
-        frames = []
-        silence_buf = []
+        frames: list[np.ndarray] = []
+        silence_buf: list[np.ndarray] = []
         started = False
 
         def callback(indata, frame_count, time_info, status):
@@ -144,7 +187,7 @@ class AudioRecorder:
             return None
 
         audio = np.concatenate(frames, axis=0)
-        logger.info(f"Recorder Captured {len(audio)/self.sample_rate:.1f}s of audio")
+        logger.info("Recorder captured %.1fs of audio", len(audio) / self.sample_rate)
         return audio
 
     def save_wav(self, audio: np.ndarray, path: str) -> None:
@@ -154,6 +197,7 @@ class AudioRecorder:
             wf.setsampwidth(2)
             wf.setframerate(self.sample_rate)
             wf.writeframes(pcm.tobytes())
+
 
 class QueryPreprocessor:
     HALLUCINATIONS = [
@@ -193,76 +237,74 @@ class QueryPreprocessor:
         if not has_airport_term:
             text = f"Airport operations: {text}"
 
-        logger.info(f"Preprocessor Cleaned: '{raw_text}' to '{text}'")
+        logger.info("Preprocessor cleaned: '%s' -> '%s'", raw_text, text)
         return text
 
     def is_valid(self, text: str) -> bool:
         clean = text.strip()
         return len(clean) > 5 and clean.lower() not in ["", ".", "...", "okay", "um", "uh"]
 
+
 class TextToSpeech:
     def __init__(self, enabled: bool = True, lang: str = "en") -> None:
-        self.enabled = enabled
         self.lang = lang
-        if enabled:
-            try:
-                from gtts import gTTS
-                logger.info("TTS gTTS ready")
-            except (ImportError, OSError):
-                logger.warning("TTS gTTS not installed -- pip install gtts")
-                self.enabled = False
+        self.enabled = enabled and self._probe()
 
-    def speak(self, text: str, speed: bool = False) -> None:
+    def _probe(self) -> bool:
+        try:
+            import gtts  # noqa: F401
+
+            logger.info("TTS gTTS ready")
+            return True
+        except (ImportError, OSError):
+            logger.warning("TTS gTTS not installed -- running text-only output.")
+            return False
+
+    def speak(self, text: str, slow: bool = False) -> None:
         if not self.enabled or not text:
             return
 
         spoken = self._summarize_for_voice(text)
-        logger.info(f"TTS Speaking: '{spoken}'")
+        logger.info("TTS speaking: '%s'", spoken)
 
-        try:
-            import pyttsx3
-            engine = pyttsx3.init()
-            engine.say(spoken)
-            engine.runAndWait()
-            return
-        except Exception as e:
-            pass
-
+        tmp_path = None
         try:
             from gtts import gTTS
-            with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as f:
-                tmp_path = f.name
 
-            tts = gTTS(text=spoken, lang=self.lang, slow=speed)
-            tts.save(tmp_path)
+            with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as handle:
+                tmp_path = handle.name
+
+            gTTS(text=spoken, lang=self.lang, slow=slow).save(tmp_path)
             self._play(tmp_path)
-            os.unlink(tmp_path)
-
-        except Exception as e:
-            logger.warning(f"TTS Playback failed: {e}")
+        except Exception as exc:  # network/model/player failures must not crash the API
+            logger.warning("TTS playback failed: %s", exc)
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
 
     @staticmethod
     def _play(path: str) -> None:
-        try:
-            import playsound
-            playsound.playsound(path)
-            return
-        except Exception:
-            pass
-
         if sys.platform == "win32":
-            os.system(f'start /wait "" "{path}"')
+            command = ["cmd", "/c", "start", "", "/wait", path]
         elif sys.platform == "darwin":
-            os.system(f"afplay '{path}'")
+            command = ["afplay", path]
         else:
-            os.system(f"mpg123 '{path}' 2>/dev/null || aplay '{path}' 2>/dev/null")
+            command = ["mpg123", path]
+        try:
+            subprocess.run(command, check=False, timeout=120)
+        except (OSError, subprocess.SubprocessError) as exc:
+            logger.debug("Audio player unavailable: %s", exc)
 
     @staticmethod
     def _summarize_for_voice(text: str, max_chars: int = 400) -> str:
-        lines = [l.strip() for l in text.split("\n") if l.strip()]
+        lines = [line.strip() for line in text.split("\n") if line.strip()]
 
         for line in lines:
-            if "rl recommendation" in line.lower() or "action:" in line.lower():
+            lowered = line.lower()
+            if "rl recommendation" in lowered or "action:" in lowered:
                 return line[:max_chars]
 
         for line in lines:
@@ -270,6 +312,7 @@ class TextToSpeech:
                 return line[:max_chars]
 
         return text[:max_chars]
+
 
 class ResponseFormatter:
     def format_console(self, result: dict, query: str) -> str:
@@ -279,28 +322,30 @@ class ResponseFormatter:
             " AIRPORT AI -- VOICE QUERY RESPONSE",
             "=" * 65,
             f" Query : {query}",
-            f" Flight : {result.get('selected_flight_id', '—')}",
-            f" Op ID : {result.get('selected_operation_id', '—')}",
+            f" Flight : {result.get('selected_flight_id', '-')}",
+            f" Op ID : {result.get('selected_operation_id', '-')}",
             "",
         ]
 
-        reco = result.get("rl_recommendation", {})
+        reco = result.get("rl_recommendation") or {}
         if reco:
             lines += [
                 " RL RECOMMENDATION:",
-                f" Action : {reco.get('action', '—')}",
-                f" Mode : {reco.get('policy_mode', '—')}",
+                f" Action : {reco.get('action', '-')}",
+                f" Mode : {reco.get('policy_mode', '-')}",
                 f" Reduction : {reco.get('expected_delay_reduction_minutes', 0)} min",
-                f" Projected : {reco.get('projected_delay_minutes', '—')} min delay",
-                f" Reason : {reco.get('reason', '—')}",
+                f" Projected : {reco.get('projected_delay_minutes', '-')} min delay",
+                f" Reason : {reco.get('reason', '-')}",
                 "",
             ]
 
-        hits = result.get("fused_hits", [])
+        hits = result.get("fused_hits") or []
         if hits:
             lines.append(" TOP RAG+RRF EVIDENCE:")
-            for h in hits[:3]:
-                lines.append(f" {h.rank}. [{h.retriever}] {h.doc.title[:55]} ({h.score:.4f})")
+            for hit in hits[:3]:
+                lines.append(
+                    f" {hit.rank}. [{hit.retriever}] {hit.doc.title[:55]} ({hit.score:.4f})"
+                )
             lines.append("")
 
         answer = result.get("final_answer", "")
@@ -313,9 +358,9 @@ class ResponseFormatter:
         return "\n".join(lines)
 
     def format_voice(self, result: dict) -> str:
-        reco = result.get("rl_recommendation", {})
+        reco = result.get("rl_recommendation") or {}
         flight = result.get("selected_flight_id", "the selected flight")
-        action = reco.get("action", "hold current plan").replace("_", " ")
+        action = str(reco.get("action", "hold current plan")).replace("_", " ")
         delay = reco.get("projected_delay_minutes", "unknown")
         reason = reco.get("reason", "multiple risk factors detected")
 
@@ -326,20 +371,22 @@ class ResponseFormatter:
             f"Reason: {reason}."
         )
 
+
 class AirportVoiceAI:
     def __init__(
         self,
         whisper_model: str = "base",
         enable_tts: bool = True,
         refresh_kb: bool = False,
+        lazy: bool = True,
     ) -> None:
         print("\n" + "=" * 65)
         print(" Airport Voice AI -- Phase 7")
         print(" Stack: Whisper + RAG + RRF + Graph Intelligence + RL")
         print("=" * 65)
 
-        print("\n [1/4] Loading Whisper model...")
-        self.transcriber = WhisperTranscriber(model_name=whisper_model)
+        print("\n [1/4] Preparing Whisper transcription (lazy load)...")
+        self.transcriber = WhisperTranscriber(model_name=whisper_model, lazy=lazy)
 
         print(" [2/4] Initialising audio recorder...")
         self.recorder = AudioRecorder()
@@ -357,13 +404,22 @@ class AirportVoiceAI:
 
     def _load_workflow(self, refresh_kb: bool) -> None:
         try:
-            sys.path.insert(0, str(Path(__file__).parent))
-            from Project.backend.services.phase_6_agent_workflow import AirportAgenticWorkflow
+            from backend.services.phase_6_agent_workflow import AirportAgenticWorkflow
+        except ImportError:
+            from services.phase_6_agent_workflow import AirportAgenticWorkflow
+
+        try:
             self.workflow = AirportAgenticWorkflow(refresh_knowledge=refresh_kb)
             logger.info("VoiceAI Phase 6 workflow loaded")
-        except Exception as e:
-            logger.warning(f"VoiceAI Phase 6 not available ({e}) -- running in transcribe-only mode.")
+        except Exception as exc:
+            logger.warning(
+                "VoiceAI Phase 6 unavailable (%s) -- running in transcribe-only mode.", exc
+            )
             self.workflow = None
+
+    @property
+    def transcription_available(self) -> bool:
+        return self.transcriber.available
 
     def process_query(self, raw_text: str) -> Optional[dict]:
         query = self.preprocessor.process(raw_text)
@@ -379,42 +435,61 @@ class AirportVoiceAI:
             return {"final_answer": f"Transcribed: {query}", "query": query}
 
         print(" Running agentic pipeline...")
-        t0 = time.time()
+        started = time.time()
         result = self.workflow.run(query)
-        elapsed = time.time() - t0
-        logger.info(f"VoiceAI Pipeline completed in {elapsed:.2f}s")
-
+        logger.info("VoiceAI pipeline completed in %.2fs", time.time() - started)
         return result
+
+    def transcribe_bytes(self, audio_bytes: bytes, suffix: str = ".wav") -> str:
+        """Transcribe raw audio bytes using a short-lived temp file."""
+        model = self.transcriber._ensure_model()
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as handle:
+            handle.write(audio_bytes)
+            path = handle.name
+        try:
+            result = model.transcribe(
+                path,
+                language="en",
+                task="transcribe",
+                fp16=False,
+                no_speech_threshold=0.6,
+            )
+            return (result.get("text") or "").strip()
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
 
     def run_text(self, text: str) -> dict:
         print(f"\n [Text Mode] Input: '{text}'")
         result = self.process_query(text)
         if result:
-            console_out = self.formatter.format_console(result, text)
-            print(console_out)
-            spoken = self.formatter.format_voice(result)
-            self.tts.speak(spoken)
+            print(self.formatter.format_console(result, text))
+            self.tts.speak(self.formatter.format_voice(result))
         return result or {}
 
     def run_file(self, audio_path: str) -> dict:
         print(f"\n [File Mode] Transcribing: {audio_path}")
-        result_dict = self.transcriber.transcribe_file(audio_path)
-        raw_text = result_dict["text"]
+        try:
+            result_dict = self.transcriber.transcribe_file(audio_path)
+        except RuntimeError as exc:
+            print(f" Transcription unavailable: {exc}")
+            return {}
+        raw_text = result_dict.get("text", "")
         print(f" Transcript: '{raw_text}'")
 
         result = self.process_query(raw_text)
         if result:
-            console_out = self.formatter.format_console(result, raw_text)
-            print(console_out)
-            spoken = self.formatter.format_voice(result)
-            self.tts.speak(spoken)
+            print(self.formatter.format_console(result, raw_text))
+            self.tts.speak(self.formatter.format_voice(result))
         return result or {}
 
     def run_interactive(self) -> None:
-        if not self.recorder._sd_available:
+        if not self.recorder.available:
             print("\n sounddevice not installed.")
             print(" Install it: pip install sounddevice")
-            print(" Then re-run. Or use: python phase_7_voice_ai.py --text 'your query'")
+            print(" Or use: python -m backend.services.phase_7_voice_ai --text 'your query'")
             return
 
         print("\n Voice mode active. Speak your airport operations query.")
@@ -425,7 +500,7 @@ class AirportVoiceAI:
 
         while True:
             try:
-                print(f"\n {'-'*60}")
+                print(f"\n {'-' * 60}")
                 print(f" Query #{session_count + 1} -- Press Ctrl+C to exit")
 
                 audio = self.recorder.record()
@@ -434,7 +509,11 @@ class AirportVoiceAI:
                     continue
 
                 print(" Transcribing...")
-                raw_text = self.transcriber.transcribe_array(audio)
+                try:
+                    raw_text = self.transcriber.transcribe_array(audio)
+                except RuntimeError as exc:
+                    print(f" Transcription unavailable: {exc}")
+                    break
                 print(f" Heard: '{raw_text}'")
 
                 if any(cmd in raw_text.lower() for cmd in ["exit", "quit", "stop", "bye"]):
@@ -444,21 +523,20 @@ class AirportVoiceAI:
 
                 result = self.process_query(raw_text)
                 if result:
-                    console_out = self.formatter.format_console(result, raw_text)
-                    print(console_out)
-                    spoken = self.formatter.format_voice(result)
-                    self.tts.speak(spoken)
+                    print(self.formatter.format_console(result, raw_text))
+                    self.tts.speak(self.formatter.format_voice(result))
                     session_count += 1
 
             except KeyboardInterrupt:
                 print("\n\n Session interrupted by user.")
                 break
-            except Exception as e:
-                logger.error(f"VoiceAI Error: {e}")
-                print(f" Error: {e}. Continuing...")
+            except Exception as exc:  # keep the interactive session alive
+                logger.error("VoiceAI error: %s", exc)
+                print(f" Error: {exc}. Continuing...")
                 continue
 
         print(f"\n Session complete. Queries processed: {session_count}")
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(
@@ -485,12 +563,21 @@ def main() -> None:
         "--refresh-kb", action="store_true",
         help="Rebuild the knowledge base before starting",
     )
+    parser.add_argument(
+        "--eager", action="store_true",
+        help="Load the Whisper model immediately instead of lazily",
+    )
     args = parser.parse_args()
+
+    project_root = str(Path(__file__).resolve().parents[2])
+    if project_root not in sys.path:
+        sys.path.insert(0, project_root)
 
     voice_ai = AirportVoiceAI(
         whisper_model=args.model,
         enable_tts=not args.no_tts,
         refresh_kb=args.refresh_kb,
+        lazy=not args.eager,
     )
 
     if args.text:
@@ -499,6 +586,7 @@ def main() -> None:
         voice_ai.run_file(args.file)
     else:
         voice_ai.run_interactive()
+
 
 if __name__ == "__main__":
     main()

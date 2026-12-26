@@ -3,15 +3,39 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Script from "next/script";
+import { useRouter } from "next/navigation";
 import { 
   Bot, Users, Activity, Mic, MicOff, Send, 
-  Plane, TowerControl, Wrench, Fuel, BaggageClaim, Command, Bell, AlertTriangle 
+  Plane, TowerControl, Wrench, Fuel, BaggageClaim, Command, Bell, TriangleAlert as AlertTriangle, LogOut
 } from "lucide-react";
+import { apiFetch, clearSession, isAuthenticated } from "../../lib/api";
 
-// The secure link to your FastAPI Backend
-const API_BASE_URL = "http://localhost:8000";
+interface CrewFlight {
+  id: string;
+  route: string;
+  gate: string;
+  delay: number;
+  status: string;
+}
+
+/** Enriched dataset record returned by GET /api/flights (fields used here). */
+interface RawFlight {
+  flight_id: string;
+  route?: string;
+  gate_id?: string;
+  departure_delay_minutes?: number;
+}
+
+type ChartInstance = { destroy: () => void };
+type ChartConstructor = new (ctx: unknown, config: unknown) => ChartInstance;
+
+interface ChartWindow extends Window {
+  Chart?: ChartConstructor;
+  webkitAudioContext?: typeof AudioContext;
+}
 
 export default function UGOCCDashboard() {
+  const router = useRouter();
   // --- DASHBOARD STATE ---
   const [activeTab, setActiveTab] = useState("flight");
   const [currentTime, setCurrentTime] = useState("--:-- --");
@@ -22,9 +46,9 @@ export default function UGOCCDashboard() {
   const [criticalDelays, setCriticalDelays] = useState(0);
   const [lastUpdated, setLastUpdated] = useState("Syncing Backend...");
   const [chartsLoaded, setChartsLoaded] = useState(false);
-  const [flights, setFlights] = useState<any[]>([]);
+  const [flights, setFlights] = useState<CrewFlight[]>([]);
 
-  const chartsRef = useRef<{ [key: string]: any }>({});
+  const chartsRef = useRef<Record<string, ChartInstance | undefined>>({});
 
   // --- CHATBOT & VOICE STATE ---
   const [messages, setMessages] = useState<{ role: string; content: string; action?: string }[]>([
@@ -40,6 +64,11 @@ export default function UGOCCDashboard() {
 
   // --- 1. BACKEND DATA SYNCHRONIZATION ---
   useEffect(() => {
+    if (!isAuthenticated(["crew", "admin"])) {
+      router.replace("/crew/login");
+      return;
+    }
+
     const updateClock = () => {
       const now = new Date();
       setCurrentTime(now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
@@ -49,23 +78,28 @@ export default function UGOCCDashboard() {
 
     const fetchBackendData = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/flights`);
+        const res = await apiFetch("/api/flights");
         if (res.ok) {
-          const data = await res.json();
-          const mappedFlights = data.slice(0, 15).map((f: any) => ({
-            id: f.flight_id,
-            route: f.route || "Local Traffic",
-            gate: f.gate_id || "TBD",
-            delay: f.departure_delay_minutes || 0,
-            status: f.departure_delay_minutes > 30 ? "critical" : f.departure_delay_minutes > 10 ? "delayed" : "on-time"
-          }));
+          const data: RawFlight[] = await res.json();
+          const mappedFlights = data.slice(0, 15).map((f) => {
+            const delay = f.departure_delay_minutes ?? 0;
+            return {
+              id: f.flight_id,
+              route: f.route || "Local Traffic",
+              gate: f.gate_id || "TBD",
+              delay,
+              status: delay > 30 ? "critical" : delay > 10 ? "delayed" : "on-time",
+            };
+          });
           setFlights(mappedFlights);
           setActiveFlights(data.length);
-          setCriticalDelays(data.filter((f: any) => f.departure_delay_minutes > 30).length);
+          setCriticalDelays(
+            data.filter((f) => (f.departure_delay_minutes ?? 0) > 30).length
+          );
           const now = new Date();
           setLastUpdated("Updated " + now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }));
         }
-      } catch (err) {
+      } catch {
         console.warn("Backend offline. Retrying in background...");
       }
     };
@@ -74,7 +108,7 @@ export default function UGOCCDashboard() {
     const simInt = setInterval(fetchBackendData, 15000); 
 
     return () => { clearInterval(clockInt); clearInterval(simInt); };
-  }, []);
+  }, [router]);
 
   // --- 2. SECURE VOICE RECORDING (MediaRecorder -> Backend Whisper) ---
   const toggleListen = async () => {
@@ -106,7 +140,7 @@ export default function UGOCCDashboard() {
       mediaRecorderRef.current = recorder;
       recorder.start();
       setIsListening(true);
-    } catch (err: any) {
+    } catch {
       alert("Microphone denied. Click the Lock 🔒 icon in the URL bar to Allow access.");
     }
   };
@@ -115,14 +149,16 @@ export default function UGOCCDashboard() {
   setIsTyping(true);
   try {
     const arrayBuffer = await audioBlob.arrayBuffer();
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const AudioCtor = (window.AudioContext ||
+      (window as ChartWindow).webkitAudioContext) as typeof AudioContext;
+    const audioContext = new AudioCtor();
     const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
     const wavBlob = audioBufferToWav(audioBuffer);
 
     const formData = new FormData();
     formData.append("audio", wavBlob, "voice_query.wav");
 
-    const res = await fetch(`${API_BASE_URL}/api/voice`, {
+    const res = await apiFetch("/api/voice", {
       method: "POST",
       body: formData,
     });
@@ -136,9 +172,10 @@ export default function UGOCCDashboard() {
     
     const data = await res.json();
     setMessages((prev) => [...prev, { role: "ai", content: data.final_answer }]);
-  } catch (err: any) {
-    console.error("Caught error:", err.message);
-    setMessages((prev) => [...prev, { role: "ai", content: `Error: ${err.message}` }]);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("Caught error:", message);
+    setMessages((prev) => [...prev, { role: "ai", content: `Error: ${message}` }]);
   } finally {
     setIsTyping(false);
   }
@@ -202,7 +239,7 @@ function audioBufferToWav(buffer: AudioBuffer) {
     setIsTyping(true);
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/chat`, {
+      const res = await apiFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: userText }),
@@ -299,20 +336,25 @@ function audioBufferToWav(buffer: AudioBuffer) {
 
   // --- CHART RENDERING ---
   useEffect(() => {
-    if (!chartsLoaded || !(window as any).Chart) return;
-    const Chart = (window as any).Chart;
+    const Chart = (window as ChartWindow).Chart;
+    if (!chartsLoaded || !Chart) return;
     
+    const monoFamily =
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--font-jetbrains")
+        .trim() || "monospace";
+
     const chartDefaults = {
       color: "rgba(79,70,229,0.8)",
       gridColor: "rgba(79,70,229,0.06)",
       textColor: "#a3a3a3",
-      tickFont: { family: "'JetBrains Mono', monospace", size: 11 },
+      tickFont: { family: monoFamily, size: 11 },
     };
 
     const makeChart = (id: string, type: string, labels: string[], data: number[], color: string, label: string) => {
       const ctx = document.getElementById(id) as HTMLCanvasElement;
       if (!ctx) return;
-      if (chartsRef.current[id]) chartsRef.current[id].destroy(); 
+      chartsRef.current[id]?.destroy();
       chartsRef.current[id] = new Chart(ctx, {
         type,
         data: {
@@ -345,10 +387,7 @@ function audioBufferToWav(buffer: AudioBuffer) {
 
   return (
     <div className="flex h-screen w-full bg-[#050505] overflow-hidden font-sans text-[#f5f5f5]">
-      {/* Script & Font Injectors */}
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-      <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+      {/* Chart.js runtime (fonts are provided globally by next/font in the root layout) */}
       <Script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" strategy="afterInteractive" onLoad={() => setChartsLoaded(true)} />
 
       {/* Raw CSS Injection */}
@@ -359,7 +398,7 @@ function audioBufferToWav(buffer: AudioBuffer) {
           --teal: #06b6d4; --teal2: #0891b2; --teal3: rgba(6, 182, 212, 0.1);
           --amber: #f59e0b; --red: #ef4444; --blue: #3b82f6; --green: #10b981;
           --text: #f8fafc; --text2: #94a3b8; --text3: #64748b;
-          --mono: 'JetBrains Mono', monospace; --sans: 'Inter', sans-serif;
+          --mono: var(--font-jetbrains), monospace; --sans: var(--font-inter), sans-serif;
         }
         body { background-color: var(--bg); background-image: radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.15) 0%, transparent 50%), radial-gradient(circle at 100% 100%, rgba(59, 130, 246, 0.1) 0%, transparent 50%); color: var(--text); }
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -558,9 +597,15 @@ function audioBufferToWav(buffer: AudioBuffer) {
             <button className="broadcast-btn" onClick={handleBroadcast}>
               <Send size={14} /> Broadcast
             </button>
-            <Link href="/passenger" className="broadcast-btn bg-[#0f172a] text-white border-transparent hover:bg-[#111827]">
+            <Link href="/" className="broadcast-btn bg-[#0f172a] text-white border-transparent hover:bg-[#111827]">
               <Users size={14} /> Passenger Portal
             </Link>
+            <button
+              className="broadcast-btn bg-[#2a0808] text-red-400 border border-red-900/50 hover:bg-[#3a0b0b]"
+              onClick={() => { clearSession(); router.replace("/crew/login"); }}
+            >
+              <LogOut size={14} /> Sign Out
+            </button>
           </div>
         </div>
 

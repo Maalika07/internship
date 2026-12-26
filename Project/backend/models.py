@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, Boolean, DateTime
-from Project.backend.database import Base
+from backend.database import Base
 from datetime import datetime
 
 class CrewUser(Base):

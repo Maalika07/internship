@@ -1,18 +1,37 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { 
-  PlaneTakeoff, Luggage, ShieldAlert, Wrench, Fuel, 
+  PlaneTakeoff, PlaneLanding, Luggage, ShieldAlert, Wrench, Fuel, 
   Truck, Building2, Box, ArrowLeft, Activity, 
-  Map as MapIcon, RotateCcw, AlertTriangle, Users, Clock, AlertCircle, MessageSquare, X, Send, Mic, MicOff
+  Map as MapIcon, TriangleAlert as AlertTriangle, Users, CircleAlert as AlertCircle,
+  X, Send, Mic, MicOff, Calendar, Funnel as Filter
 } from "lucide-react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { 
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-  PieChart, Pie, Cell, AreaChart, Area, LineChart, Line
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from "recharts";
-
-const API_BASE_URL = "http://localhost:8000";
+import {
+  apiFetch,
+  clearSession,
+  isAuthenticated,
+  loadSession,
+  wsUrl,
+} from "../../lib/api";
+import type {
+  BaggageItem,
+  Broadcast,
+  CargoItem,
+  DateFlight,
+  FlightSummary,
+  FuelItem,
+  MaintenanceItem,
+  SecurityItem,
+  TerminalItem,
+  TurnaroundField,
+  TurnaroundItem,
+  TwinData,
+} from "../../lib/types";
 
 const DEPARTMENTS = [
   { id: "flight", name: "Flight Operations Control", icon: PlaneTakeoff, color: "text-blue-500" },
@@ -26,28 +45,63 @@ const DEPARTMENTS = [
   { id: "cargo", name: "Cargo Operations", icon: Box, color: "text-indigo-500" }
 ];
 
-const COLORS = ['#06b6d4', '#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6'];
+/** Maps the backend's canonical department ids to this portal's module ids. */
+const DEPARTMENT_MODULES: Record<string, string> = {
+  flight_operations: "flight",
+  ground_handling: "ground",
+  ramp_operations: "ramp",
+  baggage_services: "baggage",
+  terminal_operations: "terminal",
+  security: "security",
+  security_operations: "security",
+  cargo_operations: "cargo",
+  fuel_management: "fuel",
+  fuel_operations: "fuel",
+  aircraft_maintenance: "maintenance",
+};
+
+function moduleForDepartment(department?: string): string | null {
+  if (!department) return null;
+  const normalized = department.trim().toLowerCase().replace(/-/g, " ").replace(/_/g, " ");
+  const direct = DEPARTMENT_MODULES[normalized.replace(/\s+/g, "_")];
+  if (direct) return direct;
+  const match = DEPARTMENTS.find((dept) => {
+    const name = dept.name.toLowerCase();
+    return name.includes(normalized) || normalized.includes(name);
+  });
+  return match ? match.id : null;
+}
 
 export default function GroundOpsGateway() {
-  const [activeView, setActiveView] = useState<string | null>(null); // "digital-twin" or department id
-  const [userDeptId, setUserDeptId] = useState<string | null>(null);
+  const router = useRouter();
+  // Seed the initial view from the persisted session so we never need a
+  // post-mount setState (avoids a cascading render on first paint). The
+  // department module is fixed for the session, so it needs no setter.
+  const [userDeptId] = useState<string | null>(() =>
+    moduleForDepartment(loadSession()?.department)
+  );
+  const [activeView, setActiveView] = useState<string | null>(userDeptId); // "digital-twin" or department id
   
   // Data States
-  const [flights, setFlights] = useState<any[]>([]);
-  const [baggage, setBaggage] = useState<any[]>([]);
-  const [turnaround, setTurnaround] = useState<any[]>([]);
-  const [maintenance, setMaintenance] = useState<any[]>([]);
-  const [terminal, setTerminal] = useState<any[]>([]);
-  const [security, setSecurity] = useState<any[]>([]);
-  const [ramp, setRamp] = useState<any[]>([]);
-  const [fuel, setFuel] = useState<any[]>([]);
-  const [cargo, setCargo] = useState<any[]>([]);
+  const [baggage, setBaggage] = useState<BaggageItem[]>([]);
+  const [turnaround, setTurnaround] = useState<TurnaroundItem[]>([]);
+  const [maintenance, setMaintenance] = useState<MaintenanceItem[]>([]);
+  const [terminal, setTerminal] = useState<TerminalItem[]>([]);
+  const [security, setSecurity] = useState<SecurityItem[]>([]);
+  const [fuel, setFuel] = useState<FuelItem[]>([]);
+  const [cargo, setCargo] = useState<CargoItem[]>([]);
   
+  // Flight Summary & Date-filtered States
+  const [flightSummary, setFlightSummary] = useState<FlightSummary[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [dateFlights, setDateFlights] = useState<DateFlight[]>([]);
+  const [flightTypeFilter, setFlightTypeFilter] = useState<string>("all"); // "all" | "arrival" | "departure"
+
   // Digital Twin WebSocket Data
-  const [twinData, setTwinData] = useState<{ aircraft: any[], vehicles: any[] }>({ aircraft: [], vehicles: [] });
+  const [twinData, setTwinData] = useState<TwinData>({ aircraft: [], vehicles: [] });
 
   // Broadcast State
-  const [broadcasts, setBroadcasts] = useState<any[]>([]);
+  const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
   const [newBroadcast, setNewBroadcast] = useState("");
 
   // Assistant & Broadcast Modal States
@@ -57,86 +111,129 @@ export default function GroundOpsGateway() {
     {role: "ai", text: "AOCC Copilot online. How can I assist with operations?"}
   ]);
   const [isAiLoading, setIsAiLoading] = useState(false);
+  const [isAiStreaming, setIsAiStreaming] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const audioChunksRef = React.useRef<Blob[]>([]);
+  const aiMessagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!isAuthenticated(["crew", "admin"])) {
+      router.replace("/crew/login");
+      return;
+    }
+
     // Initial fetches
     fetchData();
+    fetchFlightSummary();
     const interval = setInterval(fetchData, 5000);
     
-    const userDept = localStorage.getItem("department");
-    if (userDept) {
-      const matched = DEPARTMENTS.find(d => d.name.toLowerCase().includes(userDept.toLowerCase()) || userDept.toLowerCase().includes(d.name.split(' ')[0].toLowerCase()));
-      if (matched) {
-        setActiveView(matched.id);
-        setUserDeptId(matched.id);
-      }
-    }
-    
     // Setup WebSocket for Digital Twin
-    const ws = new WebSocket(`ws://localhost:8000/ws/digital-twin`);
+    const ws = new WebSocket(wsUrl("/ws/digital-twin"));
     ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      setTwinData(data);
+      try {
+        setTwinData(JSON.parse(event.data) as TwinData);
+      } catch {
+        /* ignore malformed frames */
+      }
     };
+    ws.onerror = () => ws.close();
 
     return () => {
       clearInterval(interval);
       ws.close();
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
 
-  const fetchData = async () => {
+  // Auto-scroll AI messages
+  useEffect(() => {
+    aiMessagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [aiMessages, isAiLoading, isAiStreaming]);
+
+  // Fetch flight summary (date-grouped)
+  async function fetchFlightSummary() {
     try {
-      const [fRes, bRes, tRes, mRes, termRes, broadRes, secRes, rRes, fuelRes, cRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/ops/flights`),
-        fetch(`${API_BASE_URL}/api/ops/baggage`),
-        fetch(`${API_BASE_URL}/api/ops/turnaround`),
-        fetch(`${API_BASE_URL}/api/ops/maintenance`),
-        fetch(`${API_BASE_URL}/api/ops/terminal`),
-        fetch(`${API_BASE_URL}/api/ops/broadcasts`),
-        fetch(`${API_BASE_URL}/api/ops/security`),
-        fetch(`${API_BASE_URL}/api/ops/ramp`),
-        fetch(`${API_BASE_URL}/api/ops/fuel`),
-        fetch(`${API_BASE_URL}/api/ops/cargo`),
+      const res = await apiFetch("/api/ops/flights/summary");
+      if (res.ok) {
+        const data = await res.json();
+        setFlightSummary(data);
+        // Auto-select first date if none selected
+        if (data.length > 0 && !selectedDate) {
+          setSelectedDate(data[0].date);
+          fetchFlightsByDate(data[0].date);
+        }
+      }
+    } catch (e) {
+      console.error("Error fetching flight summary", e);
+    }
+  }
+
+  // Fetch flights for a specific date
+  async function fetchFlightsByDate(date: string) {
+    try {
+      const res = await apiFetch(`/api/ops/flights/by-date?date=${encodeURIComponent(date)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setDateFlights(data);
+      }
+    } catch (e) {
+      console.error("Error fetching flights by date", e);
+    }
+  }
+
+  // Handle date selection
+  const handleDateSelect = (date: string) => {
+    setSelectedDate(date);
+    setFlightTypeFilter("all");
+    fetchFlightsByDate(date);
+  };
+
+  async function fetchData() {
+    try {
+      const [bRes, tRes, mRes, termRes, broadRes, secRes, fuelRes, cRes] = await Promise.all([
+        apiFetch("/api/ops/baggage"),
+        apiFetch("/api/ops/turnaround"),
+        apiFetch("/api/ops/maintenance"),
+        apiFetch("/api/ops/terminal"),
+        apiFetch("/api/ops/broadcasts"),
+        apiFetch("/api/ops/security"),
+        apiFetch("/api/ops/fuel"),
+        apiFetch("/api/ops/cargo"),
       ]);
-      setFlights(await fRes.json());
+      if (!bRes.ok) throw new Error("Unable to load operations data");
       setBaggage(await bRes.json());
       setTurnaround(await tRes.json());
       setMaintenance(await mRes.json());
       setTerminal(await termRes.json());
       setBroadcasts(await broadRes.json());
       setSecurity(await secRes.json());
-      setRamp(await rRes.json());
       setFuel(await fuelRes.json());
       setCargo(await cRes.json());
     } catch (e) {
       console.error("Error fetching ops data", e);
     }
-  };
+  }
 
   const handleSendBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBroadcast.trim()) return;
     
-    const userDept = localStorage.getItem("department") || "System Admin";
+    const userDept = loadSession()?.department || "System Admin";
     const msg = {
-      id: Math.random().toString(36).substr(2, 9),
       team: userDept,
       message: newBroadcast,
-      timestamp: new Date().toLocaleTimeString()
     };
     
     setNewBroadcast("");
     
     try {
-      await fetch(`${API_BASE_URL}/api/ops/broadcasts`, {
+      const res = await apiFetch("/api/ops/broadcasts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(msg)
       });
+      if (!res.ok) throw new Error("Broadcast rejected");
       fetchData();
     } catch (e) {
       console.error(e);
@@ -145,22 +242,24 @@ export default function GroundOpsGateway() {
 
   const handleDeleteBroadcast = async (id: string) => {
     try {
-      await fetch(`${API_BASE_URL}/api/ops/broadcasts/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/ops/broadcasts/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Delete rejected");
       fetchData();
     } catch (e) {
       console.error(e);
     }
   };
 
-  const handleTurnaroundToggle = async (flightId: string, field: string, currentValue: boolean) => {
+  const handleTurnaroundToggle = async (flightId: string, field: TurnaroundField, currentValue: boolean) => {
     // Optimistic update
     setTurnaround(prev => prev.map(t => t.flight === flightId ? { ...t, [field]: !currentValue } : t));
     try {
-      await fetch(`${API_BASE_URL}/api/ops/turnaround/update`, {
+      const res = await apiFetch("/api/ops/turnaround/update", {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ flight: flightId, field, value: !currentValue })
       });
+      if (!res.ok) throw new Error("Update rejected");
     } catch (e) {
       console.error(e);
       // Revert on error
@@ -176,19 +275,64 @@ export default function GroundOpsGateway() {
     setAiMessages(prev => [...prev, { role: "user", text: userQ }]);
     setAiQuery("");
     setIsAiLoading(true);
+    setIsAiStreaming(true);
+
+    // Add an empty AI message that we'll stream into
+    setAiMessages(prev => [...prev, { role: "ai", text: "" }]);
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/ops/query`, {
+      const res = await apiFetch("/api/ops/query/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: userQ })
       });
-      const data = await res.json();
-      setAiMessages(prev => [...prev, { role: "ai", text: data.answer }]);
-    } catch (err) {
-      setAiMessages(prev => [...prev, { role: "ai", text: "Connection to Copilot lost." }]);
+      if (!res.ok) throw new Error("Copilot query rejected");
+
+      const reader = res.body?.getReader();
+      const decoder = new TextDecoder();
+      
+      if (!reader) throw new Error("No response stream");
+
+      let buffer = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || ""; // Keep incomplete line in buffer
+        
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            const token = line.slice(6);
+            if (token === "[DONE]") {
+              setIsAiStreaming(false);
+              continue;
+            }
+            // Append token to the last AI message
+            setAiMessages(prev => {
+              const updated = [...prev];
+              const lastIdx = updated.length - 1;
+              if (lastIdx >= 0 && updated[lastIdx].role === "ai") {
+                updated[lastIdx] = { ...updated[lastIdx], text: updated[lastIdx].text + token };
+              }
+              return updated;
+            });
+          }
+        }
+      }
+    } catch {
+      setAiMessages(prev => {
+        const updated = [...prev];
+        const lastIdx = updated.length - 1;
+        if (lastIdx >= 0 && updated[lastIdx].role === "ai" && !updated[lastIdx].text) {
+          updated[lastIdx] = { ...updated[lastIdx], text: "Connection to Copilot lost. Please try again." };
+        }
+        return updated;
+      });
     } finally {
       setIsAiLoading(false);
+      setIsAiStreaming(false);
     }
   };
 
@@ -220,10 +364,11 @@ export default function GroundOpsGateway() {
           formData.append("file", audioBlob, "query.webm");
           
           try {
-            const res = await fetch(`${API_BASE_URL}/api/ops/voice-query`, {
+            const res = await apiFetch("/api/ops/voice-query", {
               method: "POST",
               body: formData,
             });
+            if (!res.ok) throw new Error("Voice query rejected");
             const data = await res.json();
             
             setAiMessages(prev => {
@@ -231,7 +376,7 @@ export default function GroundOpsGateway() {
               newMsgs[newMsgs.length - 1] = { role: "user", text: `🎤 "${data.query}"` };
               return [...newMsgs, { role: "ai", text: data.answer }];
             });
-          } catch (e) {
+          } catch {
             setAiMessages(prev => {
               const newMsgs = [...prev];
               newMsgs[newMsgs.length - 1] = { role: "user", text: `🎤 [Audio Failed]` };
@@ -267,7 +412,14 @@ export default function GroundOpsGateway() {
         
         {/* Map Container */}
         <div className="flex-1 border border-neutral-800 rounded-xl relative overflow-hidden bg-[#030712]">
-          <div className="absolute inset-0 bg-[url('/images/map-grid.png')] opacity-10 bg-center bg-cover pointer-events-none"></div>
+          <div
+            className="absolute inset-0 opacity-[0.08] pointer-events-none"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, #22d3ee 1px, transparent 1px), linear-gradient(to bottom, #22d3ee 1px, transparent 1px)",
+              backgroundSize: "48px 48px",
+            }}
+          />
           
           {/* Simulated Apron Elements */}
           <div className="absolute top-1/2 left-0 w-full h-[2px] bg-neutral-800/50"></div>
@@ -312,7 +464,7 @@ export default function GroundOpsGateway() {
         <h3 className="text-lg font-mono text-white tracking-widest uppercase mb-4 border-b border-white/10 pb-2">Turnaround Command Center</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {turnaround.map((t, idx) => {
-            const stages = [
+            const stages: { name: TurnaroundField; label: string; state: boolean }[] = [
               { name: "cleaning", label: "Cleaning", state: t.cleaning },
               { name: "catering", label: "Catering", state: t.catering },
               { name: "fueling", label: "Fueling", state: t.fueling },
@@ -367,51 +519,221 @@ export default function GroundOpsGateway() {
     if (activeView === "digital-twin") return renderDigitalTwin();
     
     switch (activeView) {
-      case "flight":
+      case "flight": {
+        const selectedSummary = flightSummary.find(s => s.date === selectedDate);
+        const filteredFlights = dateFlights.filter(f => 
+          flightTypeFilter === "all" ? true : f.type.toLowerCase() === flightTypeFilter
+        );
+        const arrCount = dateFlights.filter(f => f.type === "Arrival").length;
+        const depCount = dateFlights.filter(f => f.type === "Departure").length;
+        const delayedCount = dateFlights.filter(f => f.status === "Delayed").length;
+        const totalPax = dateFlights.reduce((sum, f) => sum + (f.passengers || 0), 0);
+        
+        // Chart data for arrivals vs departures
+        const chartData = flightSummary.slice(0, 10).map(s => ({
+          date: s.date.slice(5), // MM-DD format
+          Arrivals: s.arrivals,
+          Departures: s.departures,
+          Delayed: s.delayed
+        }));
+
         return (
           <div className="p-6 space-y-6">
-            <div className="grid grid-cols-4 gap-4">
-              <div className="bg-[#111827] border border-blue-900/50 p-4 rounded-lg flex flex-col justify-center">
-                <span className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1">Active Flights</span>
-                <span className="text-blue-400 font-mono text-3xl">{flights.length}</span>
+            {/* Dynamic KPI Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="bg-[#111827] border border-blue-900/50 p-4 rounded-xl flex flex-col justify-center relative overflow-hidden group hover:border-blue-500/50 transition-all">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-blue-500 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                <span className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                  <PlaneTakeoff size={12} /> Total Flights
+                </span>
+                <span className="text-blue-400 font-mono text-3xl font-bold">{selectedSummary?.total_flights || dateFlights.length}</span>
+                <span className="text-[10px] text-neutral-600 mt-1 font-mono">{selectedDate || "—"}</span>
               </div>
-              <div className="bg-[#111827] border border-red-900/50 p-4 rounded-lg flex flex-col justify-center">
-                <span className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1">Delayed</span>
-                <span className="text-red-400 font-mono text-3xl flex gap-2">0</span>
+              <div className="bg-[#111827] border border-emerald-900/50 p-4 rounded-xl flex flex-col justify-center relative overflow-hidden group hover:border-emerald-500/50 transition-all">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-500 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                <span className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                  <PlaneLanding size={12} /> Arrivals / Departures
+                </span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-emerald-400 font-mono text-3xl font-bold">{arrCount}</span>
+                  <span className="text-neutral-600">/</span>
+                  <span className="text-cyan-400 font-mono text-3xl font-bold">{depCount}</span>
+                </div>
               </div>
-              <div className="bg-[#111827] border border-cyan-900/50 p-4 rounded-lg flex flex-col justify-center">
-                <span className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1">On-Time %</span>
-                <span className="text-cyan-400 font-mono text-3xl">100%</span>
+              <div className="bg-[#111827] border border-red-900/50 p-4 rounded-xl flex flex-col justify-center relative overflow-hidden group hover:border-red-500/50 transition-all">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-red-500 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                <span className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                  <AlertTriangle size={12} /> Delayed
+                </span>
+                <span className="text-red-400 font-mono text-3xl font-bold">{delayedCount}</span>
+                <span className="text-[10px] text-neutral-600 mt-1 font-mono">
+                  {selectedSummary ? `${selectedSummary.on_time_pct}% on-time` : "—"}
+                </span>
               </div>
-              <div className="bg-[#111827] border border-emerald-900/50 p-4 rounded-lg flex flex-col justify-center">
-                <span className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1">Total Pax</span>
-                <span className="text-emerald-400 font-mono text-3xl">340</span>
+              <div className="bg-[#111827] border border-amber-900/50 p-4 rounded-xl flex flex-col justify-center relative overflow-hidden group hover:border-amber-500/50 transition-all">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-amber-500 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                <span className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                  <Users size={12} /> Total Passengers
+                </span>
+                <span className="text-amber-400 font-mono text-3xl font-bold">{totalPax.toLocaleString()}</span>
               </div>
             </div>
-            {/* Live Flight Board */}
-            <div className="bg-[#111827]/80 border border-white/5 rounded-xl p-5">
-              <h3 className="text-sm font-mono text-white tracking-widest uppercase mb-4 border-b border-white/10 pb-2">Live Flight Board</h3>
-              <table className="w-full text-left text-sm font-mono">
-                <thead className="text-neutral-500 uppercase text-[10px]">
-                  <tr><th>Flight</th><th>Airline</th><th>Terminal</th><th>Gate</th><th>Arrival</th><th>Departure</th><th>Status</th></tr>
-                </thead>
-                <tbody>
-                  {flights.map((f, i) => (
-                    <tr key={i} className="border-b border-white/5 text-neutral-300">
-                      <td className="py-3 font-bold text-white">{f.flight_no}</td>
-                      <td>{f.airline}</td>
-                      <td>{f.terminal}</td>
-                      <td><span className="bg-neutral-800 px-2 py-1 rounded border border-neutral-700">{f.gate}</span></td>
-                      <td>{f.arrival}</td>
-                      <td>{f.departure}</td>
-                      <td><span className="text-cyan-400">{f.status}</span></td>
-                    </tr>
+
+            <div className="flex gap-6">
+              {/* Date Selector Sidebar */}
+              <div className="w-56 shrink-0 space-y-2">
+                <div className="text-[10px] text-neutral-500 uppercase tracking-widest font-bold mb-3 flex items-center gap-2">
+                  <Calendar size={12} /> Select Date
+                </div>
+                <div className="max-h-[500px] overflow-y-auto space-y-2 pr-1 custom-scroll">
+                  {flightSummary.slice(0, 15).map(s => (
+                    <button
+                      key={s.date}
+                      onClick={() => handleDateSelect(s.date)}
+                      className={`w-full text-left p-3 rounded-lg border transition-all text-xs font-mono ${
+                        selectedDate === s.date 
+                          ? "bg-cyan-900/30 border-cyan-500/50 text-white shadow-[0_0_15px_-5px_rgba(6,182,212,0.3)]" 
+                          : "bg-[#111827]/60 border-white/5 text-neutral-400 hover:bg-[#111827] hover:border-white/10"
+                      }`}
+                    >
+                      <div className="font-bold text-sm mb-1.5">{s.date}</div>
+                      <div className="flex justify-between text-[10px]">
+                        <span className="text-emerald-400">▲ {s.arrivals} arr</span>
+                        <span className="text-cyan-400">▼ {s.departures} dep</span>
+                      </div>
+                      <div className="flex justify-between text-[10px] mt-1">
+                        <span>{s.total_flights} flights</span>
+                        {s.delayed > 0 && <span className="text-red-400">{s.delayed} delayed</span>}
+                      </div>
+                    </button>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              </div>
+
+              {/* Main Flight Content */}
+              <div className="flex-1 space-y-5">
+                {/* Filter Bar */}
+                <div className="flex items-center gap-3">
+                  <div className="text-[10px] text-neutral-500 uppercase tracking-widest font-bold flex items-center gap-1.5">
+                    <Filter size={12} /> Filter:
+                  </div>
+                  {["all", "arrival", "departure"].map(f => (
+                    <button
+                      key={f}
+                      onClick={() => setFlightTypeFilter(f)}
+                      className={`text-[10px] uppercase tracking-widest px-3 py-1.5 rounded border font-bold transition-all ${
+                        flightTypeFilter === f
+                          ? "bg-cyan-500/20 border-cyan-500/50 text-cyan-400"
+                          : "bg-transparent border-white/10 text-neutral-500 hover:text-white hover:border-white/20"
+                      }`}
+                    >
+                      {f === "all" ? "All Flights" : f === "arrival" ? `▲ Arrivals (${arrCount})` : `▼ Departures (${depCount})`}
+                    </button>
+                  ))}
+                  <div className="ml-auto text-[10px] text-neutral-600 font-mono">
+                    Showing {filteredFlights.length} of {dateFlights.length} flights
+                  </div>
+                </div>
+
+                {/* Flight Table */}
+                <div className="bg-[#111827]/80 border border-white/5 rounded-xl overflow-hidden">
+                  <div className="px-5 py-3 border-b border-white/5 flex justify-between items-center bg-black/30">
+                    <h3 className="text-sm font-mono text-white tracking-widest uppercase font-bold">
+                      Flight Board — {selectedDate || "Select a date"}
+                    </h3>
+                    {selectedSummary && (
+                      <div className="flex items-center gap-3 text-[10px] font-mono">
+                        {selectedSummary.weather_distribution && Object.entries(selectedSummary.weather_distribution).slice(0, 3).map(([w, c]) => (
+                          <span key={w} className={`px-2 py-0.5 rounded border ${
+                            w === "Clear" ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" :
+                            w === "Rain" ? "text-blue-400 border-blue-500/30 bg-blue-500/10" :
+                            "text-amber-400 border-amber-500/30 bg-amber-500/10"
+                          }`}>{w}: {c}</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="max-h-[350px] overflow-y-auto">
+                    <table className="w-full text-left text-sm font-mono">
+                      <thead className="text-neutral-500 uppercase text-[10px] sticky top-0 bg-[#111827]">
+                        <tr>
+                          <th className="px-5 py-3">Flight</th>
+                          <th>Type</th>
+                          <th>Aircraft</th>
+                          <th>Gate</th>
+                          <th>Time</th>
+                          <th>Pax</th>
+                          <th>Weather</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredFlights.length === 0 ? (
+                          <tr><td colSpan={8} className="text-center py-8 text-neutral-600 text-xs">Select a date to view flights</td></tr>
+                        ) : (
+                          filteredFlights.map((f, i) => (
+                            <tr key={i} className="border-b border-white/5 text-neutral-300 hover:bg-white/[0.02] transition-colors">
+                              <td className="px-5 py-3 font-bold text-white">{f.flight_no}</td>
+                              <td>
+                                <span className={`text-[10px] px-2 py-0.5 rounded border font-bold ${
+                                  f.type === "Arrival" 
+                                    ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" 
+                                    : "text-cyan-400 border-cyan-500/30 bg-cyan-500/10"
+                                }`}>
+                                  {f.type === "Arrival" ? "▲ ARR" : "▼ DEP"}
+                                </span>
+                              </td>
+                              <td className="text-neutral-400 text-xs">{f.aircraft}</td>
+                              <td><span className="bg-neutral-800 px-2 py-0.5 rounded border border-neutral-700 text-xs">{f.gate}</span></td>
+                              <td className="text-xs">{f.time}</td>
+                              <td className="text-xs text-neutral-400">{f.passengers}</td>
+                              <td>
+                                <span className={`text-[10px] ${
+                                  f.weather === "Clear" ? "text-emerald-400" : 
+                                  f.weather === "Rain" ? "text-blue-400" : "text-amber-400"
+                                }`}>{f.weather}</span>
+                              </td>
+                              <td>
+                                <span className={`text-[10px] px-2 py-0.5 rounded border font-bold ${
+                                  f.status === "Delayed" 
+                                    ? "text-red-400 border-red-500/30 bg-red-500/10" 
+                                    : "text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
+                                }`}>{f.status}</span>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Arrivals vs Departures Chart */}
+                {chartData.length > 0 && (
+                  <div className="bg-[#111827]/80 border border-white/5 rounded-xl p-5">
+                    <h3 className="text-sm font-mono text-white tracking-widest uppercase mb-4 font-bold">Arrivals vs Departures by Date</h3>
+                    <ResponsiveContainer width="100%" height={220}>
+                      <BarChart data={chartData} barGap={2}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                        <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#64748b' }} />
+                        <YAxis tick={{ fontSize: 10, fill: '#64748b' }} />
+                        <Tooltip 
+                          contentStyle={{ background: '#111827', border: '1px solid rgba(6,182,212,0.3)', borderRadius: 8, fontSize: 12 }}
+                          labelStyle={{ color: '#fff' }}
+                        />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                        <Bar dataKey="Arrivals" fill="#10b981" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="Departures" fill="#06b6d4" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="Delayed" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         );
+      }
       
       case "ground":
       case "ramp":
@@ -598,7 +920,12 @@ export default function GroundOpsGateway() {
           <h2 className="text-cyan-500 font-mono text-[10px] tracking-widest mt-1 uppercase">Command Center Secure Link</h2>
         </div>
         <div className="flex items-center gap-4">
-          <Link href="/crew/login" className="text-neutral-500 hover:text-white transition-colors text-xs font-mono uppercase">Terminate Session</Link>
+          <button
+            onClick={() => { clearSession(); router.replace("/crew/login"); }}
+            className="text-neutral-500 hover:text-white transition-colors text-xs font-mono uppercase"
+          >
+            Terminate Session
+          </button>
         </div>
       </header>
 
@@ -702,11 +1029,15 @@ export default function GroundOpsGateway() {
                 </div>
                 <div className="flex-1 overflow-y-auto p-4 space-y-4">
                   {aiMessages.map((msg, idx) => (
-                    <div key={idx} className={`text-xs font-mono p-3 rounded-lg ${msg.role === 'ai' ? 'bg-cyan-900/20 text-cyan-100 border border-cyan-500/20 ml-0 mr-4' : 'bg-neutral-800 text-white ml-4 mr-0'}`}>
+                    <div key={idx} className={`text-xs font-mono p-3 rounded-lg whitespace-pre-wrap ${msg.role === 'ai' ? 'bg-cyan-900/20 text-cyan-100 border border-cyan-500/20 ml-0 mr-4' : 'bg-neutral-800 text-white ml-4 mr-0'}`}>
                       {msg.text}
+                      {msg.role === 'ai' && isAiStreaming && idx === aiMessages.length - 1 && (
+                        <span className="inline-block w-1.5 h-3.5 bg-cyan-400 ml-0.5 animate-pulse" />
+                      )}
                     </div>
                   ))}
-                  {isAiLoading && <div className="text-cyan-500 text-[10px] font-mono animate-pulse">Processing telemetry...</div>}
+                  {isAiLoading && !isAiStreaming && <div className="text-cyan-500 text-[10px] font-mono animate-pulse">Initializing pipeline...</div>}
+                  <div ref={aiMessagesEndRef} />
                 </div>
                 <form onSubmit={handleAiSubmit} className="p-4 border-t border-cyan-500/20 bg-[#111827] flex flex-col gap-2">
                   <div className="flex gap-2">

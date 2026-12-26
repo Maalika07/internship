@@ -1,7 +1,22 @@
-from sqlalchemy import create_engine, text
+from __future__ import annotations
 
-engine = create_engine(
-    "mariadb+mariadbconnector://app_user:app_password@127.0.0.1:3306/ugocc_db"
-)
-with engine.connect() as conn:
-    print(conn.execute(text("SELECT 1")).scalar())
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from sqlalchemy import text
+
+from backend.database import DATABASE_IN_USE, engine
+
+
+def main() -> None:
+    with engine.connect() as connection:
+        value = connection.execute(text("SELECT 1")).scalar()
+    print(f"Database backend: {DATABASE_IN_USE}; SELECT 1 -> {value}")
+
+
+if __name__ == "__main__":
+    main()

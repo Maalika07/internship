@@ -6,8 +6,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from Project.backend.services.common import load_airport_dataset
-from Project.backend.services.phase_6_agent_workflow import AirportAgenticWorkflow
+from backend.services.common import load_airport_dataset
+from backend.services.phase_6_agent_workflow import AirportAgenticWorkflow
 
 def default_query() -> str:
     df  = load_airport_dataset()
@@ -91,7 +91,7 @@ def interactive_menu(workflow: AirportAgenticWorkflow) -> None:
 
 def _run_voice_interactive(workflow: AirportAgenticWorkflow) -> None:
     try:
-        from Project.backend.services.Phase_7_voice_ai import AirportVoiceAI
+        from backend.services.phase_7_voice_ai import AirportVoiceAI
     except ImportError as exc:
         print(f"\n  ❌  Cannot import Phase 7: {exc}")
         print("  Install required packages:")
@@ -181,7 +181,7 @@ def run_standard_cli(args, workflow: AirportAgenticWorkflow) -> None:
 
 def run_voice_cli(args, workflow: AirportAgenticWorkflow) -> None:
     try:
-        from Project.backend.services.Phase_7_voice_ai import AirportVoiceAI
+        from services.phase_7_voice_ai import AirportVoiceAI
     except ImportError as exc:
         print(f"\n  ❌  Cannot import Phase 7: {exc}")
         print("  pip install openai-whisper gtts sounddevice playsound")

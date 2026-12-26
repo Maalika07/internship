@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { User, Users, Wrench, ArrowRight, PlaneTakeoff, Map, Coffee, ClipboardList, ShieldAlert, FileText, Cpu, BarChart3, Truck } from "lucide-react";
+import { User, Users, Wrench, ArrowRight, PlaneTakeoff, Map, Coffee, ClipboardList, ShieldAlert, FileText, Cpu, ChartColumnBig, Truck } from "lucide-react";
 
 export function SmartPortals() {
   const portals = [
@@ -45,7 +45,7 @@ export function SmartPortals() {
       iconColor: "text-indigo-400",
       features: [
         { icon: Cpu, label: "AI Insights" },
-        { icon: BarChart3, label: "Gate Allocation" },
+        { icon: ChartColumnBig, label: "Gate Allocation" },
         { icon: Truck, label: "Baggage Flow" },
       ],
       link: "#dashboard",

@@ -10,9 +10,9 @@ import numpy as np
 from sklearn.feature_extraction.text import HashingVectorizer
 
 try:
-    from Project.backend.services.common import KnowledgeDocument, RetrievedDocument, tokenize
+    from backend.services.common import KnowledgeDocument, RetrievedDocument, tokenize
 except ImportError:
-    from Project.backend.services.common import KnowledgeDocument, RetrievedDocument, tokenize
+    from services.common import KnowledgeDocument, RetrievedDocument, tokenize
 
 
 DOMAIN_SYNONYMS = {

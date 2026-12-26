@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 import json
 import re
+import zlib
 from typing import Any
 
 import numpy as np
@@ -59,7 +61,16 @@ class RetrievedDocument:
 
 
 
-_RNG = np.random.default_rng(42)
+def _stable_hash(value: str) -> int:
+    """Process-stable hash.
+
+    Python's built-in ``hash()`` is salted per process for strings, which made
+    derived columns such as origin/runway change between runs.  ``crc32`` gives
+    reproducible values so the knowledge base, graph and API always agree.
+    """
+    return zlib.crc32(value.encode("utf-8"))
+
+
 _AIRPORTS = ["BOM", "DEL", "BLR", "HYD", "MAA", "CCU", "AMD", "PNQ", "COK",
              "GOI", "JAI", "LKO", "BHO", "IXC", "DXB", "SIN", "DOH", "LHR"]
 _ZONE_TERMINAL = {"A": "T1", "B": "T2", "C": "T3", "D": "T4", "E": "T5"}
@@ -94,8 +105,8 @@ def _derive_columns(df: pd.DataFrame) -> pd.DataFrame:
     df["airline"] = df["flight_id"].str.extract(r"^([A-Z0-9]{2,3})(?=\d)")[0].fillna("XX")
 
     pool = _AIRPORTS
-    idx_orig = df["flight_id"].apply(lambda fid: hash(fid + "org") % len(pool))
-    idx_dest = df["flight_id"].apply(lambda fid: hash(fid + "dst") % len(pool))
+    idx_orig = df["flight_id"].apply(lambda fid: _stable_hash(fid + "org") % len(pool))
+    idx_dest = df["flight_id"].apply(lambda fid: _stable_hash(fid + "dst") % len(pool))
     df["origin"]      = idx_orig.map(lambda i: pool[i])
     df["destination"] = idx_dest.map(lambda i: pool[i])
  
@@ -110,7 +121,7 @@ def _derive_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
     df["runway_id"] = df["flight_id"].apply(
-        lambda fid: _RUNWAYS[hash(fid) % len(_RUNWAYS)]
+        lambda fid: _RUNWAYS[_stable_hash(fid) % len(_RUNWAYS)]
     )
 
     df["temperature_c"]  = (
@@ -182,19 +193,16 @@ def _build_operation_ids(df: pd.DataFrame) -> pd.Series:
     )
 
 
-def load_airport_dataset() -> pd.DataFrame:
+@lru_cache(maxsize=1)
+def _load_airport_dataset_cached() -> pd.DataFrame:
     if not DATASET_PATH.exists():
         raise FileNotFoundError(
             f"\nDataset not found: {DATASET_PATH}"
             f"\nMake sure 'realistic_airport_dataset_improved.csv' is in:\n  {PROJECT_DIR}"
         )
 
-    df = pd.read_csv(DATASET_PATH)
+    df = _derive_columns(pd.read_csv(DATASET_PATH))
 
-    
-    df = _derive_columns(df)
-
-    
     if OPERATION_ID_COLUMN not in df.columns:
         df.insert(0, OPERATION_ID_COLUMN, _build_operation_ids(df))
     df[OPERATION_ID_COLUMN] = df[OPERATION_ID_COLUMN].astype("string")
@@ -203,6 +211,16 @@ def load_airport_dataset() -> pd.DataFrame:
         df[OPERATION_ID_COLUMN] = _build_operation_ids(df).astype("string")
 
     return df
+
+
+def load_airport_dataset() -> pd.DataFrame:
+    """Return the enriched operations dataset.
+
+    Parsing and deriving the 5k-row frame is relatively expensive and happens
+    from several components, so the result is cached.  Callers receive a copy
+    to keep the cache immutable.
+    """
+    return _load_airport_dataset_cached().copy()
 
 
 

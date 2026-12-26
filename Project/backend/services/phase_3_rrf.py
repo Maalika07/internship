@@ -3,9 +3,9 @@ from __future__ import annotations
 from collections import defaultdict
 
 try:
-    from Project.backend.services.common import RetrievedDocument
+    from backend.services.common import RetrievedDocument
 except ImportError:
-    from Project.backend.services.common import RetrievedDocument
+    from services.common import RetrievedDocument
 
 
 def reciprocal_rank_fusion(

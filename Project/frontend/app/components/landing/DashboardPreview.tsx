@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts";
-import { Activity, Clock, AlertTriangle, ShieldCheck } from "lucide-react";
+import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts";
+import { Activity, Clock, TriangleAlert as AlertTriangle, ShieldCheck } from "lucide-react";
+import { useMounted } from "../../../lib/hooks";
 
 const flightData = [
   { time: "00:00", flights: 12 },
@@ -16,11 +16,7 @@ const flightData = [
 ];
 
 export function DashboardPreview() {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useMounted();
 
   return (
     <section id="dashboard" className="w-full py-24 bg-[#101826] relative overflow-hidden">

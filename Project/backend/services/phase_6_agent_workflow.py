@@ -1,27 +1,27 @@
 from __future__ import annotations
 
 import os
-from typing import TypedDict, Any
-from groq import Groq
+from typing import Any, TypedDict
+
 from dotenv import load_dotenv
 from langgraph.graph import START, END, StateGraph
 
 load_dotenv()
 
 try:
-    from Project.backend.services.common import OPERATION_ID_COLUMN, RetrievedDocument, load_airport_dataset
-    from Project.backend.services.phase_1_knowledge_base import build_knowledge_base
-    from Project.backend.services.phase_2_retrievers import KeywordRetriever, VectorRetriever
-    from Project.backend.services.phase_3_rrf import reciprocal_rank_fusion
-    from Project.backend.services.phase_4_graph_intelligence import AirportGraphIntelligence
-    from Project.backend.services.phase_5_rl_optimizer import AirportResourceRL
+    from backend.services.common import OPERATION_ID_COLUMN, RetrievedDocument, load_airport_dataset
+    from backend.services.phase_1_knowledge_base import build_knowledge_base
+    from backend.services.phase_2_retrievers import KeywordRetriever, VectorRetriever
+    from backend.services.phase_3_rrf import reciprocal_rank_fusion
+    from backend.services.phase_4_graph_intelligence import AirportGraphIntelligence
+    from backend.services.phase_5_rl_optimizer import AirportResourceRL
 except ImportError:
-    from Project.backend.services.common import OPERATION_ID_COLUMN, RetrievedDocument, load_airport_dataset
-    from Project.backend.services.phase_1_knowledge_base import build_knowledge_base
-    from Project.backend.services.phase_2_retrievers import KeywordRetriever, VectorRetriever
-    from Project.backend.services.phase_3_rrf import reciprocal_rank_fusion
-    from Project.backend.services.phase_4_graph_intelligence import AirportGraphIntelligence
-    from Project.backend.services.phase_5_rl_optimizer import AirportResourceRL
+    from services.common import OPERATION_ID_COLUMN, RetrievedDocument, load_airport_dataset
+    from backend.services.phase_1_knowledge_base import build_knowledge_base
+    from backend.services.phase_2_retrievers import KeywordRetriever, VectorRetriever
+    from backend.services.phase_3_rrf import reciprocal_rank_fusion
+    from backend.services.phase_4_graph_intelligence import AirportGraphIntelligence
+    from backend.services.phase_5_rl_optimizer import AirportResourceRL
 
 class AgentState(TypedDict, total=False):
     query: str
@@ -29,6 +29,7 @@ class AgentState(TypedDict, total=False):
     fused_hits: list[RetrievedDocument]
     selected_operation_id: str | None
     selected_flight_id: str | None
+    requested_target: str | None
     intent_type: str  # Tracks if the user actually wants flight data
     graph_context: dict[str, float]
     rl_recommendation: dict[str, Any]
@@ -41,10 +42,27 @@ class AirportAgenticWorkflow:
         self.keyword_retriever = KeywordRetriever(self.docs)
         self.graph_intelligence = AirportGraphIntelligence()
         self.rl_agent = AirportResourceRL()
-        self.rl_agent.train()
+        self.rl_agent.train(episodes=800)
         self.df = load_airport_dataset()
-        self.client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+        self._client = None
         self.app = self._build_graph().compile()
+
+    def _get_client(self):
+        """Lazily create the Groq client so a missing key never breaks startup."""
+        if self._client is not None:
+            return self._client
+        api_key = os.getenv("GROQ_API_KEY")
+        if not api_key:
+            return None
+        try:
+            from groq import Groq
+
+            self._client = Groq(api_key=api_key)
+        except Exception as exc:  # noqa: BLE001 - optional dependency / network
+            print(f"[LLM] Groq client unavailable ({type(exc).__name__}); "
+                  "using deterministic fallback answers.")
+            self._client = None
+        return self._client
 
     def _build_graph(self) -> StateGraph:
         workflow = StateGraph(AgentState)
@@ -62,19 +80,32 @@ class AirportAgenticWorkflow:
 
     def planner_agent(self, state: AgentState) -> AgentState:
         query = state["query"]
-        op_id = self.graph_intelligence.resolve_operation(query)
-        flight_id = self.graph_intelligence.resolve_flight(query)
-        
-        # Determine intent: Did the Cypher query actually find a targeted match?
-        # If the user asks a general SOP question, op_id will be None.
-        intent = "targeted" if op_id else "general"
+        # Only treat a query as targeted when it names a specific flight or
+        # gate.  Threshold/keyword-only questions are general analytics/SOP
+        # inquiries and must not be pinned to one arbitrary operation.
+        entities = self.graph_intelligence._parse_conditions(query)
+        is_targeted = "flight_id" in entities or "gate_id" in entities
+
+        if is_targeted:
+            op_id = self.graph_intelligence.resolve_operation(query)
+            flight_id = self.graph_intelligence.resolve_flight(query) or entities.get("flight_id")
+        else:
+            op_id, flight_id = None, None
+
+        if is_targeted and op_id:
+            intent = "targeted"
+        elif is_targeted:
+            intent = "unknown_target"
+        else:
+            intent = "general"
 
         return {
             "query": query,
             "subqueries": [query, "airport mitigation strategies"],
             "selected_operation_id": op_id,
             "selected_flight_id": flight_id,
-            "intent_type": intent
+            "requested_target": entities.get("flight_id") or entities.get("gate_id"),
+            "intent_type": intent,
         }
 
     def retrieval_agent(self, state: AgentState) -> AgentState:
@@ -107,68 +138,218 @@ class AirportAgenticWorkflow:
         reco = self.rl_agent.recommend(operation_id, graph_context)
         return {"rl_recommendation": reco, "selected_operation_id": operation_id, "graph_context": graph_context}
 
-    def response_agent(self, state: AgentState) -> AgentState:
-        reco = state["rl_recommendation"]
-        fused = state.get("fused_hits", [])
-        intent = state.get("intent_type", "general")
-        
-        evidence_text = "\n".join([f"- {hit.doc.title}: {hit.doc.content}" for hit in fused[:4]])
-        
-        # Inject live flight data!
+    @staticmethod
+    def _filter_hits(state: AgentState) -> list[RetrievedDocument]:
+        """Keep evidence aligned with the resolved target.
+
+        Targeted queries may only cite the matched flight, while general
+        queries drop per-operation records so unrelated flights are never
+        presented as the answer.
+        """
+        hits = state.get("fused_hits") or []
+        flight_id = state.get("selected_flight_id")
+        if state.get("intent_type") == "targeted" and flight_id:
+            return [
+                hit
+                for hit in hits
+                if hit.doc.metadata.get("flight_id") in (None, flight_id)
+            ]
+        return [hit for hit in hits if hit.doc.source_type != "graph_operation"]
+
+    def _build_live_context(self) -> str:
+        """Build live dashboard context from the operational dataset."""
         try:
-            from Project.backend.routers.operations import get_flights
+            from backend.routers.operations import get_flights
             live_flights = get_flights(db=None)
+            total = len(live_flights)
             delayed_flights = [f for f in live_flights if f["status"] == "Delayed"]
-            if delayed_flights:
-                live_context = "\n[LIVE DASHBOARD STATE]\nCurrently Delayed Flights on the Live Dashboard: " + ", ".join([f"{f['flight_no']} ({f['airline']})" for f in delayed_flights]) + ".\n"
-            else:
-                live_context = "\n[LIVE DASHBOARD STATE]\nThere are currently NO delayed flights on the live dashboard.\n"
-        except Exception:
-            live_context = ""
+            on_time = total - len(delayed_flights)
+            on_time_pct = round((on_time / total) * 100, 1) if total > 0 else 100
 
-        # Dynamically build the prompt based strictly on intent
+            # Build date-wise stats from the full dataset
+            date_stats = {}
+            for _, row in self.df.iterrows():
+                ts = str(row.get("timestamp", ""))
+                date = ts.split(" ")[0] if " " in ts else ts[:10]
+                if date not in date_stats:
+                    date_stats[date] = {"total": 0, "delayed": 0}
+                date_stats[date]["total"] += 1
+                if float(row.get("departure_delay_minutes", 0) or 0) > 0 or float(row.get("arrival_delay_minutes", 0) or 0) > 0:
+                    date_stats[date]["delayed"] += 1
+
+            stats_summary = "\n".join([
+                f"  {d}: {s['total']} flights, {s['delayed']} delayed" 
+                for d, s in sorted(date_stats.items())[:7]
+            ])
+
+            live_context = f"""
+[LIVE DASHBOARD STATE — Chennai International Airport (MAA)]
+Total Active Flights on Dashboard: {total}
+Delayed Flights: {len(delayed_flights)}
+On-Time Performance: {on_time_pct}%
+"""
+            if delayed_flights:
+                live_context += "Currently Delayed: " + ", ".join(
+                    [f"{f['flight_no']} (Gate {f['gate']}, Terminal {f['terminal']})" for f in delayed_flights[:10]]
+                ) + "\n"
+            else:
+                live_context += "Status: ALL flights currently on time.\n"
+
+            live_context += f"\n[WEEKLY FLIGHT SUMMARY]\n{stats_summary}\n"
+            return live_context
+        except Exception:
+            return ""
+
+    def _build_system_prompt(self, state: AgentState) -> str:
+        """Build the system prompt with enhanced domain knowledge."""
+        reco = state.get("rl_recommendation") or {}
+        fused = self._filter_hits(state)
+        intent = state.get("intent_type", "general")
+
+        evidence_text = "\n".join([f"- {hit.doc.title}: {hit.doc.content}" for hit in fused[:4]])
+        live_context = self._build_live_context()
+
+        domain_knowledge = """
+[AIRPORT DOMAIN KNOWLEDGE]
+- Airport: Chennai International Airport (IATA: MAA, ICAO: VOMM)
+- Terminals: T1 (Domestic, Gates A1-A30), T2 (International, Gates B1-B20), T3 (Cargo)
+- Airlines: AI=Air India, UK=Vistara, 6E=IndiGo, SG=SpiceJet, EK=Emirates, SQ=Singapore Airlines, QR=Qatar Airways
+- Peak Hours: 06:00-09:00 and 17:00-21:00 IST
+- Turnaround Process: Cleaning → Catering → Fueling → Boarding → Pushback
+- Standard Turnaround: Domestic 45-60 min, International 90-120 min
+- Weather impact levels: Clear (nominal), Rain (moderate delays), Fog (high delays, possible diversions)
+"""
+
+        response_format = """
+[RESPONSE FORMAT INSTRUCTIONS]
+- Be concise and actionable. Use bullet points for lists.
+- Lead with the most critical information first.
+- Include specific numbers, flight IDs, and gate numbers when available.
+- For delay queries: state the count, list affected flights, and suggest mitigations.
+- For SOP queries: provide step-by-step procedures.
+- For status queries: give a quick summary then details.
+- Never fabricate flight IDs or data not present in the context.
+- Keep responses under 200 words unless the user asks for detail.
+"""
+
+        if intent == "unknown_target":
+            return f"""
+You are the AOCC AI Copilot for Chennai International Airport (MAA).
+
+The user referenced {state.get('requested_target') or 'a flight or gate'}, but no
+matching operational record exists in the current dataset.
+
+State that no operational record was found for that identifier, ask the user to
+confirm the flight number or gate, and offer to help with live delays, terminal
+status, or general procedures. Do not invent data or cite other flights.
+"""
+
         if intent == "targeted":
-            system_instructions = f"""
-            You are an expert Airport Operations AI Copilot.
-            The user is asking about a specific bottleneck or flight situation.
-            
-            Retrieved Context:
-            {evidence_text}
-            {live_context}
-            
-            RL Strategy for Flight {state.get('selected_flight_id')}:
-            Action: {reco.get('action')}
-            Reasoning: {reco.get('reason')}
-            
-            Respond directly to the user's query utilizing the RL Strategy and the LIVE DASHBOARD STATE. Provide exact flight and delay details.
-            """
+            return f"""
+You are the AOCC AI Copilot for Chennai International Airport (MAA).
+You are answering a query about a SPECIFIC flight or bottleneck situation.
+
+{domain_knowledge}
+{response_format}
+
+[RETRIEVED INTELLIGENCE]
+{evidence_text}
+
+{live_context}
+
+[RL OPTIMIZATION ENGINE — Flight {state.get('selected_flight_id')}]
+Recommended Action: {reco.get('action')}
+Expected Delay Reduction: {reco.get('expected_delay_reduction_minutes', 'N/A')} minutes
+Projected Delay: {reco.get('projected_delay_minutes', 'N/A')} minutes
+Reasoning: {reco.get('reason')}
+
+Respond directly addressing the user's query. Incorporate the RL recommendation and live data.
+Provide specific, actionable guidance for the operations team.
+"""
         else:
-            system_instructions = f"""
-            You are an expert Airport Operations AI Copilot.
-            The user is asking a general policy or procedural question, or asking about current delays.
-            
-            Retrieved Context:
-            {evidence_text}
-            {live_context}
-            
-            Answer the query using ONLY the provided retrieved context and the LIVE DASHBOARD STATE. 
-            If the user asks about delayed flights, ALWAYS use the LIVE DASHBOARD STATE.
-            DO NOT mention specific historical flight IDs from the Retrieved Context if the user is asking about current live delays.
-            """
+            return f"""
+You are the AOCC AI Copilot for Chennai International Airport (MAA).
+You are answering a general operations query, policy question, or status inquiry.
+
+{domain_knowledge}
+{response_format}
+
+[RETRIEVED INTELLIGENCE]
+{evidence_text}
+
+{live_context}
+
+Answer using the retrieved context and live dashboard state.
+Rules:
+- If asked about current delays: use ONLY the LIVE DASHBOARD STATE data.
+- If asked about procedures/SOPs: use the RETRIEVED INTELLIGENCE.
+- If asked about flight counts or statistics: use the WEEKLY FLIGHT SUMMARY.
+- Do NOT mention internal operation IDs or RAG retrieval details.
+- Be helpful, professional, and specific to Chennai airport operations.
+"""
+
+    def _compose_fallback_answer(self, state: AgentState) -> str:
+        """Deterministic, grounded answer used when the LLM is unavailable."""
+        reco = state.get("rl_recommendation") or {}
+        hits = self._filter_hits(state)
+        intent = state.get("intent_type", "general")
+        lines: list[str] = []
+
+        if intent == "unknown_target":
+            target = state.get("requested_target") or "the requested identifier"
+            return (
+                f"No operational record was found for {target} in the current dataset. "
+                "Confirm the flight number or gate, or ask about live delays, terminal "
+                "status, or general procedures."
+            )
+
+        if intent == "targeted" and state.get("selected_flight_id"):
+            context = state.get("graph_context", {})
+            lines.append(
+                f"Flight {state['selected_flight_id']}: departure delay "
+                f"{context.get('delay', 0)} min, runway congestion "
+                f"{context.get('congestion', 0)}/100, maintenance flag "
+                f"{context.get('maintenance_flag', 0)}."
+            )
+            if reco:
+                lines.append(
+                    f"Recommended action: {reco.get('action')}. {reco.get('reason')} "
+                    f"Expected reduction {reco.get('expected_delay_reduction_minutes')} min, "
+                    f"projected delay {reco.get('projected_delay_minutes')} min."
+                )
+        else:
+            lines.append("Operational guidance based on the retrieved knowledge base:")
+
+        for hit in hits[:3]:
+            snippet = " ".join(hit.doc.content.split())
+            lines.append(f"- {hit.doc.title}: {snippet[:220]}")
+
+        if not hits:
+            lines.append("- No matching knowledge-base records were retrieved.")
+
+        return "\n".join(lines)
+
+    def response_agent(self, state: AgentState) -> AgentState:
+        system_instructions = self._build_system_prompt(state)
+        client = self._get_client()
+
+        if client is None:
+            return {"final_answer": self._compose_fallback_answer(state)}
 
         try:
-            # Generate response via LLM
-            response = self.client.chat.completions.create(
+            response = client.chat.completions.create(
                 model=os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"),
                 messages=[
                     {"role": "system", "content": system_instructions},
                     {"role": "user", "content": state["query"]}
                 ],
-                temperature=0.2
+                temperature=0.2,
+                max_tokens=600
             )
             final_answer = response.choices[0].message.content
-        except Exception as e:
-            final_answer = f"Error generating LLM response ({e})."
+        except Exception as exc:  # noqa: BLE001 - network/provider errors
+            print(f"[LLM] Generation failed ({type(exc).__name__}); using fallback answer.")
+            final_answer = self._compose_fallback_answer(state)
 
         return {"final_answer": final_answer}
 
@@ -184,6 +365,51 @@ class AirportAgenticWorkflow:
             "selected_flight_id": final_state.get("selected_flight_id") if intent == "targeted" else None,
             "selected_operation_id": final_state.get("selected_operation_id") if intent == "targeted" else None
         }
+
+    def run_streaming(self, query: str):
+        """Run the pipeline and stream the final LLM response token-by-token.
+        Yields string chunks as they arrive from Groq.
+        """
+        # Run all non-LLM nodes synchronously (fast)
+        workflow = StateGraph(AgentState)
+        workflow.add_node("planner", self.planner_agent)
+        workflow.add_node("retrieval", self.retrieval_agent)
+        workflow.add_node("rl_optimizer", self.rl_agent_node)
+
+        workflow.add_edge(START, "planner")
+        workflow.add_edge("planner", "retrieval")
+        workflow.add_edge("retrieval", "rl_optimizer")
+        workflow.add_edge("rl_optimizer", END)
+
+        pre_app = workflow.compile()
+        state = pre_app.invoke({"query": query})
+
+        # Build the system prompt using the computed state
+        system_instructions = self._build_system_prompt(state)
+        client = self._get_client()
+
+        if client is None:
+            yield self._compose_fallback_answer(state)
+            return
+
+        try:
+            stream = client.chat.completions.create(
+                model=os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"),
+                messages=[
+                    {"role": "system", "content": system_instructions},
+                    {"role": "user", "content": query}
+                ],
+                temperature=0.2,
+                max_tokens=600,
+                stream=True
+            )
+            for chunk in stream:
+                delta = chunk.choices[0].delta
+                if delta and delta.content:
+                    yield delta.content
+        except Exception as exc:  # noqa: BLE001 - network/provider errors
+            print(f"[LLM] Streaming failed ({type(exc).__name__}); using fallback answer.")
+            yield self._compose_fallback_answer(state)
 
     def __del__(self):
         if hasattr(self, 'graph_intelligence') and self.graph_intelligence:

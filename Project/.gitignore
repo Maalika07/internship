@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Local databases & model caches
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+artifacts/
+backend/services/artifacts/
+backend/services/models/
+backend/services/faiss_passenger_index/
+*.faiss
+*.index
+
+# Lock/scratch artifacts
+tokenizer_data.json
+*_tokenizer.json
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+build/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+next-dev.log
+.vercel/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

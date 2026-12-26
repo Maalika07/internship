@@ -1,0 +1,109 @@
+[check] dataset schema and unique operation identifiers
+[check] knowledge base uniqueness and integrity
+[check] hybrid retrievers
+[check] RRF fusion
+[GRAPH] Neo4j unavailable (ConfigurationError) - using local graph fallback.
+[check] graph intelligence duplicate-flight disambiguation
+[check] RL optimizer
+[check] end-to-end workflow scenarios
+[GRAPH] Neo4j unavailable (ConfigurationError) - using local graph fallback.
+[check] Phase 7 — Voice AI pipeline (text-mode validation, no mic required)
+[check] Phase 7 — QueryPreprocessor transcript cleaning
+[check] Phase 7 — ResponseFormatter console and voice output
+[check] Phase 7 — AirportVoiceAI text-mode end-to-end run
+
+=================================================================
+ Airport Voice AI -- Phase 7
+ Stack: Whisper + RAG + RRF + Graph Intelligence + RL
+=================================================================
+
+ [1/4] Preparing Whisper transcription (lazy load)...
+ [2/4] Initialising audio recorder...
+ [3/4] Initialising text-to-speech...
+ [4/4] Loading agentic workflow (KB + Graph + RL)...
+[GRAPH] Neo4j unavailable (ConfigurationError) - using local graph fallback.
+
+ Voice AI pipeline ready.
+
+
+ [Text Mode] Input: 'Which flights are most at risk during peak hour fog conditions?'
+
+ Query: Which flights are most at risk during peak hour fog conditions?
+ Running agentic pipeline...
+
+=================================================================
+ AIRPORT AI -- VOICE QUERY RESPONSE
+=================================================================
+ Query : Which flights are most at risk during peak hour fog conditions?
+ Flight : None
+ Op ID : None
+
+ TOP RAG+RRF EVIDENCE:
+ 1. [keyword + vector:hashing] Weather impact brief for Fog (0.0323)
+ 2. [keyword + vector:hashing] Low Visibility and Fog SOP (0.0320)
+ 3. [keyword] Thunderstorm Disruption SOP (0.0164)
+
+ FINAL ANSWER:
+ -------------------------------------------------------------
+ Operational guidance based on the retrieved knowledge base:
+ - Weather impact brief for Fog: === SYSTEMIC WEATHER RELATIONSHIP PROFILE === Active Environmental Variable: Fog DEPENDENCY OVERLAPS: - Delay Correlation: Fog causes a baseline average departure delay of 11.4 minutes. - Infrastructure Stress: Directly 
+ - Low Visibility and Fog SOP: During fog or poor visibility, operators should expect reduced runway throughput, longer taxi buffers, slower stand handling, and a higher need for proactive gate resequencing to prevent propagation delays.
+ - Thunderstorm Disruption SOP: When thunderstorms are active, operations should slow pushback sequencing, prioritize flights already boarded, reduce runway conflict pressure, and communicate expected turnaround extensions to gate control and apron tea
+=================================================================
+
+ [Text Mode] Input: 'What action should be taken when runway congestion exceeds eighty?'
+
+ Query: What action should be taken when runway congestion exceeds 8y?
+ Running agentic pipeline...
+
+=================================================================
+ AIRPORT AI -- VOICE QUERY RESPONSE
+=================================================================
+ Query : What action should be taken when runway congestion exceeds eighty?
+ Flight : None
+ Op ID : None
+
+ TOP RAG+RRF EVIDENCE:
+ 1. [keyword] Gate Congestion Mitigation SOP (0.0320)
+ 2. [vector:hashing] Runway Congestion Control SOP (0.0164)
+ 3. [vector:hashing] Operational record for 6E898 at 2025-01-12 04:48 (0.0161)
+
+ FINAL ANSWER:
+ -------------------------------------------------------------
+ Operational guidance based on the retrieved knowledge base:
+ - Gate Congestion Mitigation SOP: If gate occupancy approaches terminal capacity, operations should trigger alternate gate search, protect arriving flights with short turnaround windows, and reroute flexible departures before a queue forms.
+ - Runway Congestion Control SOP: High runway congestion requires deconflicting pushback timing, coordinating departures by readiness, and delaying low-priority pushbacks when staging traffic would worsen bottlenecks.
+ - Operational record for 6E898 at 2025-01-12 04:48: === OPERATIONAL LINKAGE RECORD === Operation ID: OP-001432 | Flight ID: 6E898 | Handler Airline: 6E8 Route Mapping: From MAA to DOH --- INFRASTRUCTURE ROUTING RELATIONSHIPS --- - Flight 6E898 is dynamically routed throug
+=================================================================
+
+ [Text Mode] Input: 'Show the worst gate for departure delays and recommend a fix.'
+
+ Query: Show the worst gate for departure delays and recommend a fix.
+ Running agentic pipeline...
+
+=================================================================
+ AIRPORT AI -- VOICE QUERY RESPONSE
+=================================================================
+ Query : Show the worst gate for departure delays and recommend a fix.
+ Flight : None
+ Op ID : None
+
+ TOP RAG+RRF EVIDENCE:
+ 1. [keyword + vector:hashing] Gate Congestion Mitigation SOP (0.0320)
+ 2. [keyword] Gate operations brief for T2-G33 (0.0164)
+ 3. [vector:hashing] Gate operations brief for T4-G34 (0.0161)
+
+ FINAL ANSWER:
+ -------------------------------------------------------------
+ Operational guidance based on the retrieved knowledge base:
+ - Gate Congestion Mitigation SOP: If gate occupancy approaches terminal capacity, operations should trigger alternate gate search, protect arriving flights with short turnaround windows, and reroute flexible departures before a queue forms.
+ - Gate operations brief for T2-G33: === INFRASTRUCTURE NODE OPERATION BRIEF === Monitored Asset Location: Gate T2-G33 DEPENDENCY OVERLAPS: - Spatial Footprint: Operates with a historical mean gate occupancy index of 64.9%. - Backlog Outcome: Linked structu
+ - Gate operations brief for T4-G34: === INFRASTRUCTURE NODE OPERATION BRIEF === Monitored Asset Location: Gate T4-G34 DEPENDENCY OVERLAPS: - Spatial Footprint: Operates with a historical mean gate occupancy index of 60.0%. - Backlog Outcome: Linked structu
+=================================================================
+  ✅  Phase 7 validation passed (QueryPreprocessor, ResponseFormatter, AirportVoiceAI text-mode).
+[check] Phase 8 — authentication, RBAC tokens, department keys
+[check] Phase 9 — passenger RAG grounded response
+[check] Phase 10 — deterministic journey planner
+[check] Phase 11 — terminal navigation local graph
+
+✅  All project validation checks passed (Phases 1-11).

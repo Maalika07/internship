@@ -3,11 +3,11 @@ from __future__ import annotations
 import argparse
 
 try:
-    from Project.backend.services.common import load_airport_dataset
-    from Project.backend.services.phase_6_agent_workflow import AirportAgenticWorkflow
+    from backend.services.common import load_airport_dataset
+    from backend.services.phase_6_agent_workflow import AirportAgenticWorkflow
 except ImportError:
-    from Project.backend.services.common import load_airport_dataset
-    from Project.backend.services.phase_6_agent_workflow import AirportAgenticWorkflow
+    from services.common import load_airport_dataset
+    from backend.services.phase_6_agent_workflow import AirportAgenticWorkflow
 
 
 def default_query() -> str:

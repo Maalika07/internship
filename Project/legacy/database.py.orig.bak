@@ -1,0 +1,41 @@
+import os
+from sqlalchemy import create_engine
+from sqlalchemy.orm import declarative_base, sessionmaker
+
+# 1. Database connection — uses MariaDB/MySQL when available,
+#    otherwise falls back to a local SQLite file so the app always boots.
+MARIADB_URL = os.getenv(
+    "DATABASE_URL",
+    "mariadb+mariadbconnector://app_user:app_password@127.0.0.1:3306/ugocc_db",
+)
+SQLITE_URL = "sqlite:///./ugocc_local.db"
+
+engine = None
+DATABASE_IN_USE = "unknown"
+
+try:
+    engine = create_engine(MARIADB_URL, pool_pre_ping=True)
+    with engine.connect():
+        DATABASE_IN_USE = "mariadb"
+        print("[DB] Connected to MariaDB (ugocc_db).")
+except Exception as exc:
+    print(f"[DB] MariaDB unavailable ({exc.__class__.__name__}) — falling back to SQLite.")
+    engine = create_engine(
+        SQLITE_URL, connect_args={"check_same_thread": False}
+    )
+    DATABASE_IN_USE = "sqlite"
+    print("[DB] Using local SQLite database: ugocc_local.db")
+
+# 2. Create the Session Local class
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+# 3. Base class for our models
+Base = declarative_base()
+
+# 4. Dependency helper to get the DB session in endpoints
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

@@ -1,16 +1,16 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "../components/Navbar";
+import { API_BASE_URL, errorMessage, readError, saveSession } from "../../lib/api";
+import { useMounted } from "../../lib/hooks";
 import {
   Plane, Lock, Mail, ArrowRight, ArrowLeft, ShieldCheck,
   User, Users, Wrench, Fuel, Package, Shield, Terminal,
   Truck, Luggage, ChevronRight, UserPlus, LogIn, KeyRound,
-  Smartphone, CheckCircle2
+  CircleCheck as CheckCircle2, type LucideIcon
 } from "lucide-react";
-
-const API_BASE_URL = "http://localhost:8000";
 
 // ─── Crew department definitions ───
 const DEPARTMENTS = [
@@ -31,7 +31,7 @@ type Step =
   | "passenger_auth"
   | "passenger_2fa"
   | "crew_department"
-  | "crew_secret_key"
+  | "crew_credentials"
   | "crew_2fa";
 
 // ═══════════════════════════════════════════
@@ -105,7 +105,11 @@ function SuccessBanner({ success }: { success: string }) {
   );
 }
 
-function InputField({ icon: Icon, label, ...props }: { icon: any; label: string; [key: string]: any }) {
+function InputField({
+  icon: Icon,
+  label,
+  ...props
+}: { icon: LucideIcon; label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div className="space-y-2">
       <label className="text-xs font-medium text-neutral-400">{label}</label>
@@ -120,7 +124,10 @@ function InputField({ icon: Icon, label, ...props }: { icon: any; label: string;
   );
 }
 
-function PrimaryButton({ children, ...props }: { children: React.ReactNode; [key: string]: any }) {
+function PrimaryButton({
+  children,
+  ...props
+}: { children: React.ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       {...props}
@@ -137,8 +144,16 @@ function PrimaryButton({ children, ...props }: { children: React.ReactNode; [key
 
 export default function LoginPage() {
   const router = useRouter();
-  const [isMounted, setIsMounted] = useState(false);
-  const [step, setStep] = useState<Step>("role_select");
+  const isMounted = useMounted();
+  // Derive the initial step from the ?role= query param once, instead of
+  // setting state from an effect after mount (avoids a cascading render).
+  const [step, setStep] = useState<Step>(() => {
+    if (typeof window === "undefined") return "role_select";
+    const role = new URLSearchParams(window.location.search).get("role");
+    if (role === "passenger") return "passenger_auth";
+    if (role === "crew") return "crew_department";
+    return "role_select";
+  });
   const [direction, setDirection] = useState<"forward" | "back">("forward");
 
   // ─── Passenger state ───
@@ -149,7 +164,8 @@ export default function LoginPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   // ─── Crew state ───
-  const [crewEmail, setCrewEmail] = useState("");
+  const [crewId, setCrewId] = useState("");
+  const [crewPassword, setCrewPassword] = useState("");
   const [selectedDept, setSelectedDept] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [twoFACode, setTwoFACode] = useState(["", "", "", "", "", ""]);
@@ -159,17 +175,6 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => { 
-    setIsMounted(true); 
-    const params = new URLSearchParams(window.location.search);
-    const role = params.get("role");
-    if (role === "passenger") {
-      setStep("passenger_auth");
-    } else if (role === "crew") {
-      setStep("crew_department");
-    }
-  }, []);
 
   // ─── Navigation helpers ───
   const goTo = (next: Step, dir: "forward" | "back" = "forward") => {
@@ -190,11 +195,11 @@ export default function LoginPage() {
       case "passenger_2fa":
         goTo("passenger_auth", "back");
         break;
-      case "crew_secret_key":
+      case "crew_credentials":
         goTo("crew_department", "back");
         break;
       case "crew_2fa":
-        goTo("crew_secret_key", "back");
+        goTo("crew_credentials", "back");
         break;
     }
   };
@@ -215,15 +220,13 @@ export default function LoginPage() {
         body: JSON.stringify({ name: passengerName, email, password }),
       });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.detail || "Registration failed.");
+        throw new Error(await readError(res, "Registration failed."));
       }
       const data = await res.json();
-      localStorage.setItem("ugocc_token", data.access_token);
-      localStorage.setItem("user_role", data.role);
-      router.push("/passenger");
-    } catch (err: any) {
-      setError(err.message);
+      saveSession({ token: data.access_token, role: data.role, name: data.name });
+      router.push("/");
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -241,24 +244,19 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.detail || "Invalid email or password.");
+        throw new Error(await readError(res, "Invalid email or password."));
       }
       const data = await res.json();
       if (data.status === "2fa_required") {
         setTwoFACode(["", "", "", "", "", ""]);
         goTo("passenger_2fa");
+        if (data.debug_code) setSuccess(`Demo verification code: ${data.debug_code}`);
       } else {
-        localStorage.setItem("ugocc_token", data.access_token);
-        localStorage.setItem("user_role", data.role);
-        if (data.role.toLowerCase() === "passenger") {
-          router.push("/passenger");
-        } else {
-          router.push("/crew");
-        }
+        saveSession({ token: data.access_token, role: data.role, name: data.name });
+        router.push(data.role.toLowerCase() === "passenger" ? "/" : "/crew");
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -281,49 +279,49 @@ export default function LoginPage() {
         body: JSON.stringify({ email, code }),
       });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.detail || "Verification failed.");
+        throw new Error(await readError(res, "Verification failed."));
       }
       const data = await res.json();
-      localStorage.setItem("ugocc_token", data.access_token);
-      localStorage.setItem("user_role", data.role);
-      if (data.role.toLowerCase() === "passenger") {
-        router.push("/passenger");
-      } else {
-        router.push("/crew");
-      }
-    } catch (err: any) {
-      setError(err.message);
+      saveSession({ token: data.access_token, role: data.role, name: data.name });
+      router.push(data.role.toLowerCase() === "passenger" ? "/" : "/crew");
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setIsLoading(false);
     }
   };
 
-  // ─── Crew: Verify Secret Key ───
-  const handleCrewKeyVerify = async (e: React.FormEvent) => {
+  // ─── Crew: Credentials + department secret key ───
+  const handleCrewCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError("");
     try {
-      const res = await fetch(`${API_BASE_URL}/api/crew/verify-key`, {
+      const res = await fetch(`${API_BASE_URL}/api/crew/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: selectedDept, department: selectedDept, secret_key: secretKey }),
+        body: JSON.stringify({
+          employee_id: crewId.trim().toUpperCase(),
+          password: crewPassword,
+          department: selectedDept,
+          secret_key: secretKey,
+        }),
       });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.detail || "Key verification failed.");
+        throw new Error(await readError(res, "Crew authentication failed."));
       }
+      const data = await res.json();
       setTwoFACode(["", "", "", "", "", ""]);
       goTo("crew_2fa");
-    } catch (err: any) {
-      setError(err.message);
+      if (data.debug_code) setSuccess(`Demo verification code: ${data.debug_code}`);
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setIsLoading(false);
     }
   };
 
-  // ─── Crew: Verify 2FA ───
+  // ─── Crew: Verify OTP ───
   const handleCrewTwoFA = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = twoFACode.join("");
@@ -334,21 +332,24 @@ export default function LoginPage() {
     setIsLoading(true);
     setError("");
     try {
-      const res = await fetch(`${API_BASE_URL}/api/crew/verify-2fa`, {
+      const res = await fetch(`${API_BASE_URL}/api/crew/verify-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: selectedDept, code }),
+        body: JSON.stringify({ employee_id: crewId.trim().toUpperCase(), code }),
       });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.detail || "Verification failed.");
+        throw new Error(await readError(res, "Verification failed."));
       }
       const data = await res.json();
-      localStorage.setItem("ugocc_token", data.access_token);
-      localStorage.setItem("user_role", data.role);
+      saveSession({
+        token: data.access_token,
+        role: data.role,
+        name: data.name,
+        department: data.department,
+      });
       router.push("/crew");
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -457,10 +458,10 @@ export default function LoginPage() {
         {isSignUp ? (
           /* ─── Sign Up Form ─── */
           <form onSubmit={handlePassengerSignUp} className="space-y-4">
-            <InputField icon={User} label="Full Name" type="text" value={passengerName} onChange={(e: any) => setPassengerName(e.target.value)} required placeholder="John Doe" />
-            <InputField icon={Mail} label="Email Address" type="email" value={email} onChange={(e: any) => setEmail(e.target.value)} required placeholder="you@example.com" />
-            <InputField icon={Lock} label="Password" type="password" value={password} onChange={(e: any) => setPassword(e.target.value)} required placeholder="••••••••" />
-            <InputField icon={Lock} label="Confirm Password" type="password" value={confirmPassword} onChange={(e: any) => setConfirmPassword(e.target.value)} required placeholder="••••••••" />
+            <InputField icon={User} label="Full Name" type="text" value={passengerName} onChange={(e) => setPassengerName(e.target.value)} required placeholder="John Doe" />
+            <InputField icon={Mail} label="Email Address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@example.com" />
+            <InputField icon={Lock} label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••" />
+            <InputField icon={Lock} label="Confirm Password" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required placeholder="••••••••" />
             <PrimaryButton type="submit" disabled={isLoading}>
               {isLoading ? "Creating Account..." : <><span>Create Account</span> <ArrowRight size={18} /></>}
             </PrimaryButton>
@@ -468,8 +469,8 @@ export default function LoginPage() {
         ) : (
           /* ─── Sign In Form ─── */
           <form onSubmit={handlePassengerSignIn} className="space-y-4">
-            <InputField icon={Mail} label="Email Address" type="email" value={email} onChange={(e: any) => setEmail(e.target.value)} required placeholder="you@example.com" />
-            <InputField icon={Lock} label="Password" type="password" value={password} onChange={(e: any) => setPassword(e.target.value)} required placeholder="••••••••" />
+            <InputField icon={Mail} label="Email Address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@example.com" />
+            <InputField icon={Lock} label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••" />
             <PrimaryButton type="submit" disabled={isLoading}>
               {isLoading ? "Authenticating..." : <><span>Sign In</span> <ArrowRight size={18} /></>}
             </PrimaryButton>
@@ -493,6 +494,7 @@ export default function LoginPage() {
         </div>
 
         <ErrorBanner error={error} />
+        <SuccessBanner success={success} />
 
         <form onSubmit={handlePassengerTwoFA} className="space-y-6">
           <div className="flex justify-center gap-2">
@@ -572,7 +574,7 @@ export default function LoginPage() {
 
         <PrimaryButton
           disabled={!selectedDept}
-          onClick={() => { if (selectedDept) goTo("crew_secret_key"); }}
+          onClick={() => { if (selectedDept) goTo("crew_credentials"); }}
         >
           <span>Continue</span> <ArrowRight size={16} />
         </PrimaryButton>
@@ -581,13 +583,13 @@ export default function LoginPage() {
   }
 
   // ═══════════════════════════════════
-  //  STEP 3b: CREW SECRET KEY
+  //  STEP 3b: CREW CREDENTIALS
   // ═══════════════════════════════════
-  if (step === "crew_secret_key") {
+  if (step === "crew_credentials") {
     const dept = DEPARTMENTS.find(d => d.id === selectedDept);
     return (
       <PageShell showBack direction={direction} onBack={goBack}>
-        <Header title="Security Verification" subtitle="Enter department secret key" />
+        <Header title="Crew Sign In" subtitle="Employee ID, password and department key" />
 
         {dept && (
           <div className="flex items-center justify-center gap-3 mb-6 bg-[#0a0f14] rounded-xl py-3 px-4 border border-[#334155]/40">
@@ -599,22 +601,41 @@ export default function LoginPage() {
         )}
 
         <ErrorBanner error={error} />
+        <SuccessBanner success={success} />
 
-        <form onSubmit={handleCrewKeyVerify} className="space-y-4">
+        <form onSubmit={handleCrewCredentials} className="space-y-4">
+          <InputField
+            icon={User}
+            label="Employee ID"
+            type="text"
+            value={crewId}
+            onChange={(e) => setCrewId(e.target.value)}
+            required
+            placeholder="e.g. EMP1001"
+          />
+          <InputField
+            icon={Lock}
+            label="Password"
+            type="password"
+            value={crewPassword}
+            onChange={(e) => setCrewPassword(e.target.value)}
+            required
+            placeholder="••••••••"
+          />
           <InputField
             icon={KeyRound}
             label="Department Secret Key"
             type="password"
             value={secretKey}
-            onChange={(e: any) => setSecretKey(e.target.value)}
+            onChange={(e) => setSecretKey(e.target.value)}
             required
             placeholder="Enter your department key"
           />
           <p className="text-xs text-slate-500 ml-1">
-            Contact your department admin if you don&apos;t have a key.
+            Secret keys are issued by your department administrator.
           </p>
           <PrimaryButton type="submit" disabled={isLoading}>
-            {isLoading ? "Verifying..." : <><span>Verify Key</span> <ArrowRight size={18} /></>}
+            {isLoading ? "Verifying..." : <><span>Continue</span> <ArrowRight size={18} /></>}
           </PrimaryButton>
         </form>
       </PageShell>
@@ -631,10 +652,11 @@ export default function LoginPage() {
 
         <div className="flex items-center justify-center gap-2 mb-6 text-neutral-400 text-sm bg-[#111] p-3 rounded-lg border border-white/5">
           <Terminal size={14} className="text-indigo-400" />
-          <span>Code sent to <strong className="text-white uppercase text-xs">{selectedDept.replace("_", " ")}</strong> admin console</span>
+          <span>Verification code issued for <strong className="text-white uppercase text-xs">{crewId || "your account"}</strong></span>
         </div>
 
         <ErrorBanner error={error} />
+        <SuccessBanner success={success} />
 
         <form onSubmit={handleCrewTwoFA} className="space-y-6">
           {/* 6-digit code boxes */}

@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo,
+    Consolas, 'Liberation Mono', monospace;
+}
+
 :root {
   --color-bg: #070B14;
   --color-surface: #101826;
@@ -7,6 +14,7 @@
   --color-primary: #F8FAFC;
   --color-accent-blue: #3B82F6;
   --color-accent-cyan: #06B6D4;
+  --color-accent: #06B6D4;
   --color-success: #10B981;
   --color-warning: #F59E0B;
   --color-danger: #EF4444;
@@ -32,7 +40,7 @@ body {
   margin: 0;
   background: linear-gradient(180deg, var(--color-bg) 0%, #030508 100%);
   color: var(--color-primary);
-  font-family: 'Inter', 'Sora', 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+  font-family: var(--font-inter), 'Sora', 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -178,6 +186,15 @@ input:focus-visible {
 
 .typing-dot {
   animation: typing 1.2s ease-in-out infinite;
+}
+
+/* Hide scrollbars for chip rails etc. */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
 }
 
 /* ─── Login page animations ─── */

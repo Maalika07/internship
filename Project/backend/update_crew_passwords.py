@@ -1,48 +1,36 @@
-import os
+from __future__ import annotations
+
 import sys
+from pathlib import Path
 
-# Add the parent directory to the path so we can import Project.backend
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
-from Project.backend.database import engine, Base, SessionLocal
-from Project.backend.models import CrewUser
-from Project.backend.services.phase_8_auth import AuthManager
+from backend.database import SessionLocal
+from backend.models import CrewUser
+from backend.services.phase_8_auth import AuthManager, CrewKeyManager, normalize_department
 
-SECRET_KEYS = {
-  "Flight Operations": "FLT-GOLF-1173",
-  "Ground Handling": "GH-ALPHA-7291", 
-  "Ramp Operations": "RAMP-BRAVO-4453", 
-  "Baggage Services": "BAG-CHARLIE-8817", 
-  "Terminal Operations": "TERM-FOXTROT-6628", 
-  "Security Operations": "SEC-INDIA-2245", 
-  "Cargo Operations": "CARGO-HOTEL-9901", 
-  "Fuel Operations": "FUEL-DELTA-3362", 
-  "Aircraft Maintenance": "MX-ECHO-5594"
-}
 
-def main():
-    db = SessionLocal()
-    
-    crew_members = db.query(CrewUser).all()
-    
-    # Write to crew_directory.txt
-    txt_path = os.path.join(os.path.dirname(__file__), '..', '..', 'crew_directory.txt')
-    with open(txt_path, 'w') as f:
-        f.write("AOCC CREW DIRECTORY\n")
-        f.write("="*80 + "\n")
-        f.write(f"{'CREW ID':<10} | {'NAME':<20} | {'DEPARTMENT':<25} | {'PASSWORD':<20}\n")
-        f.write("="*80 + "\n")
-        
-        for crew in crew_members:
-            if crew.department in SECRET_KEYS:
-                new_pass = SECRET_KEYS[crew.department]
-                crew.password_hash = AuthManager.get_password_hash(new_pass)
-                f.write(f"{crew.employee_id:<10} | {crew.name:<20} | {crew.department:<25} | {new_pass:<20}\n")
-    
-    db.commit()
-    db.close()
-    print("Successfully updated all crew passwords to their respective department secret keys.")
-    print("Re-generated crew_directory.txt with the new passwords.")
+def main() -> None:
+    passwords = CrewKeyManager.load_keys()
+    updated = 0
+    skipped: list[str] = []
+
+    with SessionLocal() as db:
+        for crew in db.query(CrewUser).all():
+            secret = passwords.get(normalize_department(crew.department or ""))
+            if not secret:
+                skipped.append(crew.employee_id)
+                continue
+            crew.password_hash = AuthManager.get_password_hash(secret)
+            updated += 1
+        db.commit()
+
+    print(f"Updated {updated} crew passwords to their department secret keys.")
+    if skipped:
+        print(f"Skipped {len(skipped)} crew members without a department key: {', '.join(skipped[:10])}")
+
 
 if __name__ == "__main__":
     main()

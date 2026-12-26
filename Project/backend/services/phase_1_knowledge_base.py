@@ -4,9 +4,9 @@ from pathlib import Path
 import pandas as pd
 
 try:
-    from Project.backend.services.common import ARTIFACTS_DIR, KnowledgeDocument, OPERATION_ID_COLUMN, load_airport_dataset, load_documents, save_documents
+    from backend.services.common import ARTIFACTS_DIR, KnowledgeDocument, OPERATION_ID_COLUMN, load_airport_dataset, load_documents, save_documents
 except ImportError:
-    from Project.backend.services.common import ARTIFACTS_DIR, KnowledgeDocument, OPERATION_ID_COLUMN, load_airport_dataset, load_documents, save_documents
+    from services.common import ARTIFACTS_DIR, KnowledgeDocument, OPERATION_ID_COLUMN, load_airport_dataset, load_documents, save_documents
 
 
 KNOWLEDGE_PATH = ARTIFACTS_DIR / "airport_knowledge_base.json"

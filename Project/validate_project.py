@@ -1,23 +1,17 @@
 from __future__ import annotations
 
-from typing import Iterable
+import sys
+from pathlib import Path
 
-try:
-    from Project.backend.services.common import OPERATION_ID_COLUMN, load_airport_dataset
-    from Project.backend.services.phase_1_knowledge_base import build_knowledge_base
-    from Project.backend.services.phase_2_retrievers import KeywordRetriever, VectorRetriever
-    from Project.backend.services.phase_3_rrf import reciprocal_rank_fusion
-    from Project.backend.services.phase_4_graph_intelligence import AirportGraphIntelligence
-    from Project.backend.services.phase_5_rl_optimizer import AirportResourceRL
-    from Project.backend.services.phase_6_agent_workflow import AirportAgenticWorkflow
-except ImportError:
-    from Project.backend.services.common import OPERATION_ID_COLUMN, load_airport_dataset
-    from Project.backend.services.phase_1_knowledge_base import build_knowledge_base
-    from Project.backend.services.phase_2_retrievers import KeywordRetriever, VectorRetriever
-    from Project.backend.services.phase_3_rrf import reciprocal_rank_fusion
-    from Project.backend.services.phase_4_graph_intelligence import AirportGraphIntelligence
-    from Project.backend.services.phase_5_rl_optimizer import AirportResourceRL
-    from Project.backend.services.phase_6_agent_workflow import AirportAgenticWorkflow
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from backend.services.common import OPERATION_ID_COLUMN, load_airport_dataset
+from backend.services.phase_1_knowledge_base import build_knowledge_base
+from backend.services.phase_2_retrievers import KeywordRetriever, VectorRetriever
+from backend.services.phase_3_rrf import reciprocal_rank_fusion
+from backend.services.phase_4_graph_intelligence import AirportGraphIntelligence
+from backend.services.phase_5_rl_optimizer import AirportResourceRL
+from backend.services.phase_6_agent_workflow import AirportAgenticWorkflow
 
 def _assert(condition: bool, message: str) -> None:
     if not condition:
@@ -84,7 +78,13 @@ def run_validation() -> None:
     _print_check("RL optimizer")
     rl = AirportResourceRL()
     rl.train(episodes=2000)
-    rl_result = rl.recommend(resolved_operation)
+    resolved_row = df[df[OPERATION_ID_COLUMN].astype(str) == str(resolved_operation)].iloc[0]
+    graph_context = {
+        "delay": float(resolved_row.get("departure_delay_minutes", 0) or 0),
+        "congestion": float(resolved_row.get("runway_congestion", 0) or 0),
+        "maintenance_flag": int(resolved_row.get("maintenance_flag", 0) or 0),
+    }
+    rl_result = rl.recommend(resolved_operation, graph_context)
     _assert(rl_result[OPERATION_ID_COLUMN] == resolved_operation,
             "RL recommendation must preserve the resolved operation_id")
     _assert(rl_result["projected_delay_minutes"] is not None,
@@ -94,29 +94,47 @@ def run_validation() -> None:
 
     _print_check("end-to-end workflow scenarios")
     workflow = AirportAgenticWorkflow(refresh_knowledge=False)
-    queries: Iterable[str] = [
-        "Why is flight SG9626 operationally high risk, what dependencies are causing the disruption, and what should the airport do next?",
-        f"Why is flight {duplicate_flight_id} delayed and what should operations do next?",
-        "Show congestion risk around gate T2-G26 and recommend a mitigation action.",
-        "How does Heavy Rain affect airport disruption patterns?",
+    worst_flight = str(df.sort_values("departure_delay_minutes", ascending=False).iloc[0]["flight_id"])
+    scenarios: list[tuple[str, bool]] = [
+        (
+            f"Why is flight {worst_flight} operationally high risk, what dependencies are "
+            "causing the disruption, and what should the airport do next?",
+            True,
+        ),
+        (f"Why is flight {duplicate_flight_id} delayed and what should operations do next?", True),
+        (
+            f"Show congestion risk around gate {df['gate'].iloc[0]} and recommend a mitigation action.",
+            True,
+        ),
+        ("How does Heavy Rain affect airport disruption patterns?", False),
     ]
-    for query in queries:
+    for query, expects_target in scenarios:
         result = workflow.run(query)
         _assert(result.get("final_answer"),
                 f"workflow must produce a final answer for query: {query}")
-        _assert(result.get("rl_recommendation"),
-                f"workflow must produce an RL recommendation for query: {query}")
         _assert(result.get("fused_hits"),
                 f"workflow must produce fused hits for query: {query}")
+        if expects_target:
+            _assert(result.get("selected_operation_id"),
+                    f"workflow must resolve an operation for query: {query}")
+            _assert(result.get("rl_recommendation"),
+                    f"workflow must produce an RL recommendation for query: {query}")
+        else:
+            _assert(result.get("selected_operation_id") is None,
+                    "general queries must not be pinned to a single operation")
+            _assert(result.get("rl_recommendation") is None,
+                    "general queries must not expose flight-specific RL output")
 
     _print_check("Phase 7 — Voice AI pipeline (text-mode validation, no mic required)")
     _validate_phase_7(workflow)
 
-    print("\n✅  All project validation checks passed (Phases 1-7).")
+    _validate_phase_8_to_11()
+
+    print("\n✅  All project validation checks passed (Phases 1-11).")
 
 def _validate_phase_7(workflow: AirportAgenticWorkflow) -> None:
     try:
-        from Project.backend.services.Phase_7_voice_ai import (
+        from backend.services.phase_7_voice_ai import (
             AirportVoiceAI,
             QueryPreprocessor,
             ResponseFormatter,
@@ -190,8 +208,6 @@ def _validate_phase_7(workflow: AirportAgenticWorkflow) -> None:
         result = voice_ai.run_text(vq)
         _assert(result.get("final_answer"),
                 f"Voice AI must produce a final_answer for: '{vq}'")
-        _assert(result.get("rl_recommendation"),
-                f"Voice AI must produce an rl_recommendation for: '{vq}'")
         _assert(result.get("fused_hits"),
                 f"Voice AI must return fused_hits (RAG evidence) for: '{vq}'")
 
@@ -201,6 +217,75 @@ def _validate_phase_7(workflow: AirportAgenticWorkflow) -> None:
 
     print("  ✅  Phase 7 validation passed (QueryPreprocessor, ResponseFormatter, "
           "AirportVoiceAI text-mode).")
+
+
+def _validate_phase_8_to_11() -> None:
+    from backend.services.phase_8_auth import (
+        AuthManager,
+        CrewKeyManager,
+        TwoFactorManager,
+    )
+    from backend.services.phase_9_passenger_rag import PassengerRAGEngine
+    from backend.services.phase_10_journey import JourneyPlannerAgent
+    from backend.services.phase_11_navigation import TerminalMapNavigator
+
+    _print_check("Phase 8 — authentication, RBAC tokens, department keys")
+    password_hash = AuthManager.get_password_hash("secret123")
+    _assert(AuthManager.verify_password("secret123", password_hash),
+            "password verification must accept the original password")
+    _assert(not AuthManager.verify_password("wrong", password_hash),
+            "password verification must reject an incorrect password")
+    token = AuthManager.create_access_token({"sub": "tester", "role": "crew"})
+    claims = AuthManager.decode_access_token(token)
+    _assert(claims["sub"] == "tester" and claims["role"] == "crew",
+            "issued JWT must round-trip its claims")
+
+    CrewKeyManager.load_keys()
+    _assert(CrewKeyManager.validate_key("Ground Handling", "GH-ALPHA-7291"),
+            "department secret keys must validate with normalized department names")
+    _assert(not CrewKeyManager.validate_key("Ground Handling", "wrong-key"),
+            "department secret keys must reject incorrect values")
+
+    code = TwoFactorManager.generate_code("unit-test")
+    _assert(TwoFactorManager.verify_code("unit-test", code),
+            "2FA codes must verify once")
+    _assert(not TwoFactorManager.verify_code("unit-test", code),
+            "2FA codes must be one-time use")
+
+    _print_check("Phase 9 — passenger RAG grounded response")
+    rag = PassengerRAGEngine()
+    answer = rag.query("What are the baggage and check-in policies?")
+    _assert(isinstance(answer, str) and len(answer) > 20,
+            "passenger RAG must return a substantive grounded answer")
+
+    _print_check("Phase 10 — deterministic journey planner")
+    planner = JourneyPlannerAgent()
+    plan = planner.generate_itinerary(
+        "AI302",
+        "International",
+        "09:00 AM",
+        "11:00 AM",
+        {"check_in": 10, "security": 15, "immigration": 20, "walk_to_gate": 12},
+        checked_bags="Yes",
+        special_assistance="No",
+    )
+    _assert(plan["status"] in {"ON_TIME", "HURRY", "CRITICAL"},
+            "journey plan status must be one of ON_TIME/HURRY/CRITICAL")
+    _assert(len(plan["timeline"]) >= 3,
+            "journey plan must include a multi-step timeline")
+    _assert(any(event["action"] == "Immigration" for event in plan["timeline"]),
+            "international journeys must include an immigration step")
+
+    _print_check("Phase 11 — terminal navigation local graph")
+    navigator = TerminalMapNavigator()
+    route = navigator.find_path("Main Entrance T3", "Gate B14")
+    _assert(route["status"] == "SUCCESS",
+            "navigation must find a route between known terminal locations")
+    _assert(route["waypoints"][0]["name"] == "Main Entrance T3",
+            "navigation route must start at the requested origin")
+    _assert(route["waypoints"][-1]["name"] == "Gate B14",
+            "navigation route must end at the requested destination")
+    navigator.close()
 
 if __name__ == "__main__":
     run_validation()

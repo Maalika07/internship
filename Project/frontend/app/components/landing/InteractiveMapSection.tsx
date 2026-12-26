@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { MapPin, Search, Coffee, Luggage, Navigation2, CheckCircle2 } from "lucide-react";
+import { MapPin, Search, Coffee, Luggage, Navigation2, CircleCheck } from "lucide-react";
 
 export function InteractiveMapSection() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -44,7 +44,7 @@ export function InteractiveMapSection() {
                   <div className="p-2 bg-blue-500/10 text-blue-400 rounded-lg"><Navigation2 size={16} /></div>
                   <span className="text-sm font-medium">Departure Gates</span>
                 </div>
-                <CheckCircle2 size={16} className="text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <CircleCheck size={16} className="text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" />
               </button>
               <button className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-white/5 transition-colors border border-transparent hover:border-white/10 group">
                 <div className="flex items-center gap-3 text-neutral-300 group-hover:text-white transition-colors">

@@ -50,7 +50,7 @@ export function AIAssistantWidget() {
                   <Bot size={16} className="text-blue-400" />
                 </div>
                 <div className="bg-white/5 border border-white/5 rounded-2xl rounded-tl-none p-3 text-sm text-neutral-200">
-                  <p className="mb-2">Hello! I'm your UGOCC Assistant.</p>
+                  <p className="mb-2">Hello! I&apos;m your UGOCC Assistant.</p>
                   <p>How can I help you navigate or manage operations today?</p>
                 </div>
               </div>

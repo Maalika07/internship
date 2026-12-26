@@ -3,14 +3,18 @@
 import React, { useState } from "react";
 import { ShieldCheck, ArrowRight, Lock, Key, User, Activity, Globe, Database, Cpu } from "lucide-react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-
-const API_BASE_URL = "http://localhost:8000";
+import { API_BASE_URL, errorMessage, readError, saveSession } from "../../../lib/api";
 
 const DEPARTMENTS = [
-  "Flight Operations", "Ground Handling", "Ramp Operations", 
-  "Baggage Services", "Terminal Operations", "Security Operations", 
-  "Cargo Operations", "Fuel Operations", "Aircraft Maintenance"
+  { id: "flight_operations", label: "Flight Operations" },
+  { id: "ground_handling", label: "Ground Handling" },
+  { id: "ramp_operations", label: "Ramp Operations" },
+  { id: "baggage_services", label: "Baggage Services" },
+  { id: "terminal_operations", label: "Terminal Operations" },
+  { id: "security", label: "Security" },
+  { id: "cargo_operations", label: "Cargo Operations" },
+  { id: "fuel_management", label: "Fuel Management" },
+  { id: "aircraft_maintenance", label: "Aircraft Maintenance" },
 ];
 
 export default function CrewLogin() {
@@ -21,7 +25,8 @@ export default function CrewLogin() {
   // Crew State
   const [crewId, setCrewId] = useState("");
   const [password, setPassword] = useState("");
-  const [department, setDepartment] = useState(DEPARTMENTS[0]);
+  const [department, setDepartment] = useState(DEPARTMENTS[0].id);
+  const [secretKey, setSecretKey] = useState("");
   
   // Admin State
   const [adminId, setAdminId] = useState("");
@@ -29,6 +34,7 @@ export default function CrewLogin() {
   
   // OTP State
   const [otp, setOtp] = useState("");
+  const [debugCode, setDebugCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -41,7 +47,7 @@ export default function CrewLogin() {
       const endpoint = isAdminMode ? `${API_BASE_URL}/api/admin/login` : `${API_BASE_URL}/api/crew/login`;
       const body = isAdminMode 
         ? { admin_id: adminId, password: adminPassword }
-        : { employee_id: crewId, password: password, department: department };
+        : { employee_id: crewId.trim().toUpperCase(), password, department, secret_key: secretKey };
         
       const res = await fetch(endpoint, {
         method: "POST",
@@ -49,14 +55,15 @@ export default function CrewLogin() {
         body: JSON.stringify(body)
       });
       
+      if (!res.ok) throw new Error(await readError(res, "Authentication failed"));
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Authentication Failed");
-      
+
       if (data.status === "2fa_required") {
         setStep("otp");
+        setDebugCode(data.debug_code || "");
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -71,7 +78,7 @@ export default function CrewLogin() {
       const endpoint = isAdminMode ? `${API_BASE_URL}/api/admin/verify-otp` : `${API_BASE_URL}/api/crew/verify-otp`;
       const body = isAdminMode 
         ? { admin_id: adminId, code: otp }
-        : { employee_id: crewId, code: otp };
+        : { employee_id: crewId.trim().toUpperCase(), code: otp };
         
       const res = await fetch(endpoint, {
         method: "POST",
@@ -79,22 +86,19 @@ export default function CrewLogin() {
         body: JSON.stringify(body)
       });
       
+      if (!res.ok) throw new Error(await readError(res, "Invalid OTP"));
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Invalid OTP");
       
-      // Save token
-      localStorage.setItem("token", data.access_token);
-      localStorage.setItem("role", data.role);
-      if (data.department) localStorage.setItem("department", data.department);
+      saveSession({
+        token: data.access_token,
+        role: data.role,
+        name: data.name,
+        department: data.department,
+      });
       
-      // Redirect
-      if (isAdminMode) {
-        router.push("/admin"); // To be implemented
-      } else {
-        router.push("/ground-ops");
-      }
-    } catch (err: any) {
-      setError(err.message);
+      router.push(isAdminMode ? "/admin" : "/crew");
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -103,13 +107,17 @@ export default function CrewLogin() {
   return (
     <div className="min-h-screen bg-[#00050A] text-white flex overflow-hidden font-mono">
       {/* Background Tech Effects */}
-      <div className="absolute inset-0 bg-[url('/images/map-grid.png')] opacity-[0.03] mix-blend-screen pointer-events-none"></div>
+      <div
+        className="absolute inset-0 opacity-[0.04] pointer-events-none"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #22d3ee 1px, transparent 1px), linear-gradient(to bottom, #22d3ee 1px, transparent 1px)",
+          backgroundSize: "42px 42px",
+        }}
+      />
       
       {/* Top Navigation */}
-      <div className="absolute top-0 w-full p-6 flex justify-between items-center z-50">
-        <Link href="/" className="text-xs uppercase tracking-widest text-neutral-500 hover:text-white transition-colors">
-          &larr; Return to Passenger Portal
-        </Link>
+      <div className="absolute top-0 w-full p-6 flex justify-end items-center z-50">
         <button 
           onClick={() => { setIsAdminMode(!isAdminMode); setStep("credentials"); setError(""); }}
           className={`text-[10px] uppercase tracking-widest px-4 py-2 border transition-all ${
@@ -220,8 +228,19 @@ export default function CrewLogin() {
                       value={department} onChange={(e) => setDepartment(e.target.value)} required
                       className="w-full bg-neutral-900/50 border border-neutral-800 text-white p-3 text-sm focus:outline-none focus:border-cyan-500 transition-colors appearance-none"
                     >
-                      {DEPARTMENTS.map(d => <option key={d} value={d} className="bg-neutral-900">{d}</option>)}
+                      {DEPARTMENTS.map(d => <option key={d.id} value={d.id} className="bg-neutral-900">{d.label}</option>)}
                     </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] uppercase text-neutral-500 tracking-widest flex items-center gap-2">
+                      <Key size={12} /> Department Secret Key <span className="text-neutral-700">(optional)</span>
+                    </label>
+                    <input 
+                      type="password" 
+                      value={secretKey} onChange={(e) => setSecretKey(e.target.value)}
+                      className="w-full bg-neutral-900/50 border border-neutral-800 text-white p-3 text-sm focus:outline-none focus:border-cyan-500 transition-colors"
+                      placeholder="Optional second factor"
+                    />
                   </div>
                 </>
               ) : (
@@ -280,6 +299,11 @@ export default function CrewLogin() {
                 <p className="text-[9px] text-neutral-600 mt-2 text-center uppercase tracking-widest">
                   Check secure terminal for the 6-digit code.
                 </p>
+                {debugCode && (
+                  <p className="text-[10px] text-cyan-400 mt-1 text-center tracking-widest">
+                    DEMO CODE: {debugCode}
+                  </p>
+                )}
               </div>
               <button 
                 type="submit" disabled={loading}

@@ -1,0 +1,40 @@
+# ── Core API ──
+fastapi
+uvicorn[standard]
+python-multipart
+python-dotenv
+pydantic
+
+# ── Data ──
+pandas
+numpy
+scikit-learn
+
+# ── Database ──
+sqlalchemy
+mariadb          # optional — app auto-falls back to SQLite if unavailable
+
+# ── Auth ──
+bcrypt
+python-jose
+
+# ── AI / RAG ──
+groq
+langchain-core
+langchain-community
+langchain-groq
+langchain-text-splitters
+langchain-huggingface
+langgraph
+sentence-transformers
+faiss-cpu
+neo4j
+
+# ── Voice (optional; voice features degrade gracefully if absent) ──
+openai-whisper
+gTTS
+imageio-ffmpeg
+
+# ── Testing ──
+pytest
+httpx

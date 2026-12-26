@@ -3,8 +3,7 @@
 import React, { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, User, Lock, ArrowRight, Terminal } from "lucide-react";
-
-const API_BASE_URL = "http://localhost:8000";
+import { API_BASE_URL, errorMessage, readError, saveSession } from "../../../lib/api";
 
 type Step = "credentials" | "otp";
 
@@ -37,16 +36,16 @@ export default function AdminLoginPage() {
       });
 
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.detail || "Authentication failed.");
+        throw new Error(await readError(res, "Authentication failed."));
       }
 
       const data = await res.json();
       if (data.status === "2fa_required") {
         setStep("otp");
+        if (data.debug_code) setError(`Demo verification code: ${data.debug_code}`);
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -71,17 +70,15 @@ export default function AdminLoginPage() {
       });
 
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.detail || "Verification failed.");
+        throw new Error(await readError(res, "Verification failed."));
       }
 
       const data = await res.json();
-      localStorage.setItem("ugocc_token", data.access_token);
-      localStorage.setItem("user_role", data.role);
-      
+      saveSession({ token: data.access_token, role: data.role, name: data.name });
+
       router.push("/admin");
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setIsLoading(false);
     }

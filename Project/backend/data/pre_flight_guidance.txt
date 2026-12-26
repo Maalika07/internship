@@ -1,0 +1,25 @@
+================================================================================
+FILE: pre_flight_guidance.txt
+DOCUMENT_TYPE: Recommended Pre-Flight Arrival, Check-In, and Boarding Timelines
+LAST_UPDATED: 2026
+================================================================================
+
+[SECTION: GLOBAL_STANDARD_ARRIVAL_TIMELINES]
+--------------------------------------------------------------------------------
+[RULE_ID: GLOBAL_ARRIVAL_001]
+[SCOPE: All Flights]
+- Recommended Arrival: Arrive early. Passengers should arrive at the terminal at least 2 hours before a domestic departure and 3 hours before an international departure.
+- Peak Periods: Add 30 to 45 minutes during morning (06:00-09:00) and evening (17:00-20:00) departure banks, public holidays, and periods of adverse weather.
+- Check-In Closure: Airline check-in counters typically close 45 minutes before domestic departures and 60 minutes before international departures. Online check-in and self-service bag drop usually close 60 minutes before departure.
+- Boarding Timeline: Boarding usually begins 40 to 45 minutes before departure and the boarding gate closes 15 to 20 minutes before departure. Passengers who reach the gate after closure may be denied boarding.
+- Documents: Keep a valid government photo ID, boarding pass, and (for international travel) passport and visa accessible at every checkpoint.
+
+--------------------------------------------------------------------------------
+[SECTION: INDIAN HUBS - CHENNAI (MAA) GUIDANCE]
+--------------------------------------------------------------------------------
+[HUB: MAA - Chennai International Airport]
+[AGENCY: Airport Operator / BCAS]
+- Terminal Confirmation: Chennai operates multiple terminals. Passengers must confirm the terminal and gate printed on their boarding pass or e-ticket before entering the airport.
+- Entry Requirements: Terminal entry requires a valid boarding pass or e-ticket together with a government-issued photo ID. DigiYatra biometric e-gates are available for registered passengers.
+- Peak Planning: Allow an additional 30 to 45 minutes during early-morning and evening departure banks when check-in, security, and immigration queues are longest.
+- Baggage Advice: Passengers with excess, oversized, or special baggage should use manned check-in counters and allow at least 90 minutes before departure.

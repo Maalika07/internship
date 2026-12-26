@@ -2,27 +2,43 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { 
-  Plane, MapPin, Clock, ShieldCheck, MessageSquare, 
-  ChevronRight, Calendar, Search, BaggageClaim, Coffee, 
-  Stethoscope, Car, HeadphonesIcon, Globe2, ScanFace, 
-  FileWarning, Cloud, CheckCircle, ParkingCircle, Navigation,
+import {
+  Plane, MapPin, ShieldCheck,
+  ChevronRight, BaggageClaim, Coffee,
+  Stethoscope, Car, Headphones, Globe, ScanFace,
+  FileWarning, Cloud, CheckCircle, CircleParking,
   CreditCard, FileText
 } from "lucide-react";
 import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
+import { apiFetch } from "../lib/api";
+import { useMounted } from "../lib/hooks";
 
-const API_BASE_URL = "http://localhost:8000";
+interface JourneyStep {
+  time: string;
+  action: string;
+  details: string;
+}
+
+interface JourneyPlan {
+  status?: string;
+  message?: string;
+  flight_type?: string;
+  terminal?: string;
+  gate?: string;
+  timeline?: JourneyStep[];
+}
 
 const SERVICES = [
   { id: "baggage", title: "Baggage Assistance", icon: BaggageClaim, color: "text-blue-400" },
   { id: "security", title: "Security Rules", icon: ShieldCheck, color: "text-cyan-400" },
   { id: "immigration", title: "Immigration", icon: ScanFace, color: "text-indigo-400" },
   { id: "customs", title: "Customs", icon: FileWarning, color: "text-purple-400" },
-  { id: "transit", title: "Transit Help", icon: Globe2, color: "text-teal-400" },
+  { id: "transit", title: "Transit Help", icon: Globe, color: "text-teal-400" },
   { id: "lounges", title: "Lounges", icon: Coffee, color: "text-amber-400" },
   { id: "facilities", title: "Airport Facilities", icon: MapPin, color: "text-rose-400" },
   { id: "transport", title: "Transportation", icon: Car, color: "text-emerald-400" },
-  { id: "special", title: "Special Assistance", icon: HeadphonesIcon, color: "text-fuchsia-400" },
+  { id: "special", title: "Special Assistance", icon: Headphones, color: "text-fuchsia-400" },
   { id: "emergency", title: "Emergency Services", icon: Stethoscope, color: "text-red-400" },
   { id: "gst", title: "GST Refunds", icon: CreditCard, color: "text-green-400" },
   { id: "rules", title: "Country Travel Rules", icon: FileText, color: "text-orange-400" }
@@ -38,7 +54,7 @@ const AI_QUICK_QUESTIONS = [
 ];
 
 export default function PassengerPortal() {
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useMounted();
 
   // Journey Planner State
   const [flightNo, setFlightNo] = useState("");
@@ -46,7 +62,7 @@ export default function PassengerPortal() {
   const [flightTime, setFlightTime] = useState("");
   const [checkedBags, setCheckedBags] = useState("No");
   const [specialAssistance, setSpecialAssistance] = useState("No");
-  const [journeyPlan, setJourneyPlan] = useState<any>(null);
+  const [journeyPlan, setJourneyPlan] = useState<JourneyPlan | null>(null);
   const [isPlanning, setIsPlanning] = useState(false);
 
   // AI Assistant State
@@ -56,16 +72,6 @@ export default function PassengerPortal() {
   ]);
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  // Map State
-  const [navOrigin, setNavOrigin] = useState("Gate B11");
-  const [navDest, setNavDest] = useState("Restaurant");
-  const [route, setRoute] = useState<any>(null);
-  const [isRouting, setIsRouting] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -77,7 +83,7 @@ export default function PassengerPortal() {
     
     setIsPlanning(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/passenger/journey-planner`, {
+      const res = await apiFetch("/api/passenger/journey-planner", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -123,7 +129,7 @@ export default function PassengerPortal() {
     setIsTyping(true);
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/passenger/query`, {
+      const res = await apiFetch("/api/passenger/query", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: text }),
@@ -131,7 +137,7 @@ export default function PassengerPortal() {
       if (!res.ok) throw new Error("Connection failed");
       const data = await res.json();
       setMessages((prev) => [...prev, { role: "ai", content: data.answer }]);
-    } catch (err) {
+    } catch {
       setMessages((prev) => [...prev, { role: "ai", content: "Sorry, the knowledge base is currently unreachable." }]);
     } finally {
       setIsTyping(false);
@@ -153,7 +159,7 @@ export default function PassengerPortal() {
       <section className="relative min-h-screen flex flex-col items-center justify-center pt-28 pb-10 overflow-hidden">
         {/* Cinematic Background */}
         <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-[url('/images/airport-bg.jpg')] bg-cover bg-center opacity-20"></div>
+          <div className="absolute inset-0 bg-[url('/images/hero-pattern.svg')] bg-cover bg-center opacity-20"></div>
           <div className="absolute inset-0 bg-gradient-to-b from-[#030712]/80 via-[#030712]/60 to-[#030712]"></div>
           {/* Animated Flight Paths */}
           <div className="absolute top-1/4 left-0 w-full h-[2px] pointer-events-none opacity-30">
@@ -187,7 +193,7 @@ export default function PassengerPortal() {
               <div><p className="text-[10px] text-neutral-400 uppercase">Terminal Status</p><p className="text-sm font-bold text-white">Normal</p></div>
             </div>
             <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-lg p-3 flex items-center gap-3">
-              <ParkingCircle className="text-amber-400 w-5 h-5" />
+              <CircleParking className="text-amber-400 w-5 h-5" />
               <div><p className="text-[10px] text-neutral-400 uppercase">Parking</p><p className="text-sm font-bold text-white">34% Available</p></div>
             </div>
           </div>
@@ -294,7 +300,7 @@ export default function PassengerPortal() {
               </div>
 
               <div className="relative border-l-2 border-cyan-900/50 ml-6 pl-10 space-y-12">
-                {journeyPlan.timeline?.map((step: any, idx: number) => (
+                {journeyPlan.timeline?.map((step, idx) => (
                   <motion.div 
                     initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: idx * 0.15 }}
                     key={idx} className="relative group"
@@ -304,7 +310,7 @@ export default function PassengerPortal() {
                       <div className="font-mono text-sm text-cyan-400 font-bold w-24">{step.time}</div>
                       <div className="font-semibold text-xl text-white">{step.action}</div>
                     </div>
-                    <div className="text-neutral-400 md:ml-30">{step.details}</div>
+                    <div className="text-neutral-400 md:ml-24">{step.details}</div>
                   </motion.div>
                 ))}
               </div>
@@ -406,8 +412,7 @@ export default function PassengerPortal() {
         </div>
       </section>
 
-
-
+      <Footer />
     </div>
   );
 }
